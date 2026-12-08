@@ -8,7 +8,9 @@ jobs:
       matrix: { os: [windows-latest, macos-latest] }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      # Репозиторий в формате SHA-256: actions/checkout его не забирает.
+      - run: git clone -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" . && git fetch -q origin "$GITHUB_REF" && git checkout -q FETCH_HEAD
+        shell: bash
       - uses: actions/setup-dotnet@v5
         with: { global-json-file: global.json }
       - run: dotnet test JapaneseCompanion.slnx

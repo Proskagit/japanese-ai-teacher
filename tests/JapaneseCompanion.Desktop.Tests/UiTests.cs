@@ -48,7 +48,11 @@ public class UiTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("jc-ui").FullName;
     readonly FakeTeacher teacher = new(); readonly FakeSound sound = new();
-    public void Dispose() { SqliteConnection.ClearAllPools(); Directory.Delete(dir, true); }
+    public void Dispose()
+    {
+        // Фоновая копия прогресса может ещё дописываться.
+        for (int i = 0; ; i++) try { SqliteConnection.ClearAllPools(); Directory.Delete(dir, true); return; } catch (IOException) when (i < 50) { Thread.Sleep(100); }
+    }
 
     (MainWindow, MainViewModel) Open()
     {
