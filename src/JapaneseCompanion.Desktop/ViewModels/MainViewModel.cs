@@ -1,0 +1,304 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using JapaneseCompanion.Core.Ai;
+using JapaneseCompanion.Core.Conversation;
+using JapaneseCompanion.Core.Japanese;
+using JapaneseCompanion.Core.Learning;
+using JapaneseCompanion.Core.Speech;
+using Microsoft.Extensions.Logging;
+
+namespace JapaneseCompanion.Desktop.ViewModels;
+
+public partial class MainViewModel(DialogueService dialogue, IDialogueStore store, VoiceInput voice, IAudioRecorder recorder, ITextToSpeech tts, IAudioPlayer player,
+    AppSettings settings, SettingsViewModel settingsView, IEngines engines, WordLookup words, LearningMemory memory, TextbookViewModel textbook, CourseRunner course, ILogger<MainViewModel> log) : ObservableObject
+{
+    static readonly TimeSpan MaxRecording = TimeSpan.FromSeconds(30);
+    public const int MaxInput = 200;
+    readonly Dictionary<(string Text, int Voice, double Speed), AudioClip> sounds = [];
+    Session? current;
+    string? rawAsr;
+    CancellationTokenSource? playing, answering, recording, translating;
+
+    public SettingsViewModel Settings => settingsView;
+    public TextbookViewModel Textbook => textbook;
+    public IReadOnlyList<Scene> SceneList => Scenes.All;
+    public ObservableCollection<TurnViewModel> Turns { get; } = [];
+    public ObservableCollection<HistoryItem> History { get; } = [];
+    public ObservableCollection<EngineViewModel> Engines { get; } = [];
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend))] public partial string Input { get; set; } = "";
+    [ObservableProperty] public partial string? Message { get; set; }
+    [ObservableProperty] public partial string Title { get; set; } = "Выберите сцену слева";
+    [ObservableProperty] public partial string? Goal { get; set; }
+    [ObservableProperty] public partial string? Heard { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend), nameof(CanRecord), nameof(CanStart))] public partial bool IsBusy { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend), nameof(MicText), nameof(CanStart))] public partial bool IsRecording { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend), nameof(CanRecord), nameof(CanStart))] public partial bool IsRecognizing { get; set; }
+    [ObservableProperty] public partial bool ShowSettings { get; set; }
+    [ObservableProperty] public partial bool ShowTextbook { get; set; }
+    [ObservableProperty] public partial ProgressViewModel? Progress { get; set; }
+    /// <summary>Открыто старое занятие: только чтение.</summary>
+    [ObservableProperty] public partial bool IsHistory { get; set; }
+    [ObservableProperty] public partial bool UsesCloud { get; set; }
+
+    bool HasPending => current?.Turns.Any(t => t.Status == TurnStatus.Pending) == true;
+    string? Step => current is { Status: SessionStatus.Active } && !IsHistory ? CourseRunner.Step(current) : null;
+    bool IsIntro => CourseRunner.IsIntro(Step);
+    bool IsLast(Turn t) => CanTalk && !IsBusy && current!.Turns[^1] == t;
+    public bool CanContinue(Turn t) => IsLast(t) && IsIntro;
+    public bool CanGiveUp(Turn t) => IsLast(t) && Step is { } s && !CourseRunner.IsIntro(s);
+    public bool CanTalk => !IsHistory && current?.Status == SessionStatus.Active;
+    public bool CanRecord => CanTalk && !IsIntro && !IsBusy && !IsRecognizing && !HasPending;
+    public bool CanSend => CanRecord && !IsRecording && !string.IsNullOrWhiteSpace(Input);
+    public bool CanStart => !IsBusy && !IsRecording && !IsRecognizing;
+    public string MicText => IsRecording ? "Готово (F2)" : "Говорить (F2)";
+    public bool ShowRu { get => settings.ShowRu; set { settings.ShowRu = value; OnPropertyChanged(); foreach (var t in Turns) t.Refresh(); } }
+    public bool ShowRomaji { get => settings.ShowRomaji; set { settings.ShowRomaji = value; OnPropertyChanged(); foreach (var t in Turns) t.Refresh(); } }
+    public bool ShowKeyboard { get => settings.ShowKeyboard; set { settings.ShowKeyboard = value; OnPropertyChanged(); } }
+    public int KanaModeIndex { get => (int)settings.KanaMode; set { if (value < 0) return; settings.KanaMode = (KanaMode)value; OnPropertyChanged(); } }
+    public KanaMode KanaMode => settings.KanaMode;
+
+    public async Task InitializeAsync()
+    {
+        await LoadHistoryAsync();
+        if (await store.FindActiveAsync() is { } s)
+        {
+            Show(s, true);
+            Message = HasPending ? "Занятие восстановлено. На последнюю фразу ещё нет ответа: нажмите «Повторить»." : "Занятие восстановлено, можно продолжать.";
+        }
+        if (settingsView.Backup.Notice is { } notice) Message = notice + (Message is null ? "" : "\n" + Message);
+        _ = CopyProgressAsync();
+        await StartEnginesAsync();
+    }
+
+    async Task CopyProgressAsync() { if (await settingsView.Backup.AutoAsync() is { } error) Message = Message is null ? error : Message + "\n" + error; }
+
+    [RelayCommand]
+    async Task StartEnginesAsync()
+    {
+        Engines.Clear();
+        var ui = SynchronizationContext.Current;
+        void Report(string name, EngineState state)
+        {
+            void Apply() { var e = Engines.FirstOrDefault(x => x.Name == name); if (e is null) Engines.Add(e = new(name)); e.State = state; }
+            if (ui is null || SynchronizationContext.Current == ui) Apply(); else ui.Post(_ => Apply(), null);
+        }
+        await engines.StartAsync(Report, default);
+        try { await settingsView.LoadVoicesAsync(); } catch (SpeechException e) { log.LogWarning(e, "Список голосов"); Message = e.Message; }
+    }
+
+    async Task LoadHistoryAsync() { var list = await store.RecentAsync(30); History.Clear(); foreach (var s in list) History.Add(new(s)); }
+
+    void Show(Session s, bool live)
+    {
+        var scene = Scenes.Find(s.SceneId);
+        if (live) current = s;
+        IsHistory = !live; Title = scene.Title; Goal = live ? scene.Goal : $"Занятие {s.StartedAt.ToLocalTime():dd.MM.yyyy HH:mm}"; UsesCloud = dialogue.Provider(s.ProviderId).IsCloud;
+        Turns.Clear(); foreach (var t in s.Turns) Turns.Add(new(t, this, live));
+        Changed();
+    }
+
+    void Changed()
+    {
+        OnPropertyChanged(nameof(CanTalk)); OnPropertyChanged(nameof(CanRecord)); OnPropertyChanged(nameof(CanSend));
+        foreach (var t in Turns.TakeLast(4)) t.Refresh();
+    }
+
+    [RelayCommand]
+    async Task StartSceneAsync(Scene scene)
+    {
+        if (!CanStart) return;
+        StopAudio(); Message = null; CloseScreens(); ClearInput(); IsBusy = true;
+        Session started;
+        try { started = await dialogue.StartAsync(scene.Id, settingsView.ProviderId); }
+        catch (AiException e) { log.LogWarning(e, "Начало занятия: {Kind}", e.Kind); Message = e.Message; return; }
+        finally { IsBusy = false; }
+        Show(started, true);
+        await LoadHistoryAsync();
+        if (settings.AutoPlay) _ = SpeakAsync(current!.Turns[^1].Ja, 1);
+    }
+
+    [RelayCommand]
+    void OpenHistory(HistoryItem item)
+    {
+        if (!CanStart) return;
+        StopAudio(); Message = null; CloseScreens();
+        if (item.Session.Id == current?.Id) Show(current, true); else Show(item.Session, false);
+    }
+
+    [RelayCommand]
+    void BackToCurrent()
+    {
+        if (current is not null) { Show(current, true); return; }
+        Turns.Clear(); IsHistory = false; Title = "Выберите сцену слева"; Goal = null; Changed();
+    }
+
+    [RelayCommand] void ToggleSettings() { bool open = !ShowSettings; CloseScreens(); ShowSettings = open; if (ShowSettings) { settingsView.RefreshMicrophones(); settingsView.Backup.Refresh(); } }
+    [RelayCommand] async Task ToggleProgressAsync() { bool open = Progress is null; CloseScreens(); if (open) Progress = await ProgressAsync(); }
+    [RelayCommand] async Task ToggleTextbookAsync() { bool open = !ShowTextbook; CloseScreens(); ShowTextbook = open; if (open) await textbook.LoadAsync(); }
+    [RelayCommand] async Task OpenSourceAsync(TurnViewModel t) { if (t.Turn.SourcePage is not { } page) return; CloseScreens(); ShowTextbook = true; await textbook.OpenPageAsync(page); }
+    [RelayCommand] Task StartLessonAsync() => textbook.Lesson is { } n ? StartSceneAsync(LessonPractice.Scene(n)) : Task.CompletedTask;
+    [RelayCommand] Task TestLessonAsync() => textbook.HasCourse ? StartSceneAsync(CoursePlan.Scene(CoursePlan.Test + textbook.LessonIndex)!) : Task.CompletedTask;
+    [RelayCommand] Task StartDailyAsync() => StartSceneAsync(CoursePlan.Scene(CoursePlan.Daily)!);
+    [RelayCommand] Task StartDiagnosticAsync() => StartSceneAsync(CoursePlan.Scene(CoursePlan.Diagnostic)!);
+    async Task<ProgressViewModel> ProgressAsync() => new(await memory.LoadAsync(), await course.StatesAsync());
+
+    /// <summary>Объяснение прочитано, показать следующий шаг.</summary>
+    [RelayCommand]
+    async Task ContinueAsync(TurnViewModel t)
+    {
+        if (!CanStart || !CanContinue(t.Turn)) return;
+        StopAudio(); Message = null; IsBusy = true; Turn next;
+        try { next = await dialogue.ContinueAsync(current!); } finally { IsBusy = false; }
+        Turns.Add(new(next, this, true)); Changed();
+        if (settings.AutoPlay) _ = SpeakAsync(next.Ja, 1);
+    }
+
+    [RelayCommand] Task GiveUpAsync(TurnViewModel t) { if (!CanGiveUp(t.Turn) || !CanRecord || IsRecording) return Task.CompletedTask; rawAsr = null; Input = CourseRunner.GiveUp; return SendAsync(); }
+    void CloseScreens() { ShowSettings = ShowTextbook = false; Progress = null; }
+    [RelayCommand] async Task DeleteWordAsync(WordItem w) { await memory.DeleteWordAsync(w.State.Word); Progress = await ProgressAsync(); }
+    [RelayCommand] async Task DisputeAsync(TurnViewModel t) { await memory.SetDisputedAsync(t.Turn, !t.Turn.Disputed); t.Refresh(); }
+    [RelayCommand] void ToggleHint(TurnViewModel t) => t.ShowHint = !t.ShowHint;
+    void ClearInput() { Input = ""; rawAsr = null; Heard = null; }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    async Task ToggleRecordingAsync()
+    {
+        if (IsRecording) { recording?.Cancel(); return; }
+        if (!CanRecord) return;
+        StopAudio(); Message = null;
+        try
+        {
+            recorder.Start(settingsView.Microphone);
+            using (recording = new())
+            {
+                IsRecording = true;
+                try { await Task.Delay(MaxRecording, recording.Token); } catch (OperationCanceledException) { }
+            }
+            recording = null; IsRecognizing = true; IsRecording = false;
+            var heard = await voice.RecognizeAsync(await recorder.StopAsync(), default);
+            // Дописываем к тому, что уже сказано или напечатано.
+            var before = Input.TrimEnd(); if (before.Length == 0) rawAsr = null;
+            if (KanaMode != KanaMode.Off && before.EndsWith('n')) before = before[..^1] + "ん";
+            before += heard.Kana; if (before.Length > MaxInput) { before = before[..MaxInput]; Message = $"Фраза длиннее {MaxInput} знаков, конец отброшен."; }
+            Input = before; rawAsr += heard.Raw; Heard = null; Heard = $"Услышано: {heard.Raw} Проверьте текст и отправьте или нажмите F2 и договорите.";
+        }
+        catch (SpeechException e) { log.LogWarning(e, "Голосовой ввод"); Message = e.Message; }
+        finally { IsRecording = false; IsRecognizing = false; }
+    }
+
+    [RelayCommand]
+    async Task SendAsync()
+    {
+        if (!CanSend || current is null) return;
+        var text = RomajiConverter.Convert(Input.Trim(), KanaMode, true);
+        IsBusy = true;
+        Turn turn;
+        try { turn = await dialogue.AddLearnerTurnAsync(current, text, rawAsr, Turns.LastOrDefault(t => t.IsPartner)?.HintSeen == true); } finally { IsBusy = false; }
+        Turns.Add(new(turn, this, true)); ClearInput();
+        await AnswerAsync(turn);
+    }
+
+    [RelayCommand] Task RetryAsync(TurnViewModel t) => IsBusy ? Task.CompletedTask : AnswerAsync(t.Turn);
+
+    [RelayCommand]
+    async Task EditPendingAsync(TurnViewModel t)
+    {
+        if (IsBusy || current is null) return;
+        await dialogue.WithdrawAsync(current, t.Turn);
+        Turns.Remove(t); Input = t.Kana; rawAsr = t.Turn.RawAsr; Message = null; Changed();
+    }
+
+    public bool CanRedo(Turn t) => !IsBusy && current is not null && DialogueService.CanRedo(current, t);
+
+    [RelayCommand]
+    async Task RedoAsync(TurnViewModel t)
+    {
+        if (!CanStart || !CanRedo(t.Turn)) return;
+        StopAudio(); IsBusy = true;
+        try { await dialogue.RedoAsync(current!, t.Turn); } finally { IsBusy = false; }
+        Turns.Remove(Turns[^1]); Message = "Ответьте на тот же вопрос ещё раз."; Changed();
+    }
+
+    [RelayCommand] void CancelAnswer() => answering?.Cancel();
+
+    async Task AnswerAsync(Turn turn)
+    {
+        StopAudio(); Message = null; IsBusy = true; Changed();
+        var watch = Stopwatch.StartNew(); Turn? reply = null;
+        using (answering = new())
+            try { reply = await dialogue.AnswerAsync(current!, turn, answering.Token); }
+            catch (AiException e) { log.LogWarning(e, "AI: {Kind}", e.Kind); Message = e.Message; }
+            catch (OperationCanceledException) { Message = "Остановлено. Фраза сохранена."; }
+            finally { answering = null; IsBusy = false; Changed(); }
+        if (reply is null) return;
+        Turns.Add(new(reply, this, true));
+        if (current!.Status == SessionStatus.Finished) { Message = Summary(current); if (current.Plan is not null) Message = await CourseSummaryAsync(current); _ = CopyProgressAsync(); }
+        // Звук не задерживает следующую фразу: запись и отправка доступны сразу.
+        if (settings.AutoPlay) _ = SpeakAsync(reply.Ja, 1, watch);
+        await LoadHistoryAsync();
+    }
+
+    [ObservableProperty] public partial string? WordText { get; set; }
+    [ObservableProperty] public partial string? WordRu { get; set; }
+    [ObservableProperty] public partial bool WordFromAi { get; set; }
+
+    public async Task TranslateWordAsync(string sentence, FoundWord word)
+    {
+        translating?.Cancel(); using var cts = translating = new();
+        WordText = word.Text; WordRu = "Перевожу…"; WordFromAi = false;
+        try
+        {
+            var m = await words.TranslateAsync(sentence, word, cts.Token);
+            if (translating == cts) (WordText, WordRu, WordFromAi) = (m.Word, m.Ru, m.FromAi);
+            await memory.RememberAsync(m);
+        }
+        catch (OperationCanceledException) { }
+        catch (AiException e) { log.LogWarning(e, "Перевод слова"); if (translating == cts) WordRu = "Этого слова нет в словарике, а локальная модель не ответила."; }
+        finally { if (translating == cts) translating = null; }
+    }
+
+    async Task<string> CourseSummaryAsync(Session s)
+    {
+        var steps = s.Turns.Where(t => t.Role == TurnRole.Learner && t.Step?[0] == 'x').Select(t => CoursePlan.PointId(t.Step!)).ToHashSet(); var states = (await course.StatesAsync()).Where(p => steps.Contains(p.Point.Id)).ToList();
+        string List(string title, PointStatus status) => states.Where(p => p.Status == status).Select(p => $"{p.Point.Title} (урок {p.Point.Lesson})").ToList() is { Count: > 0 } l ? $"\n{title}: {string.Join("; ", l)}." : "";
+        var said = s.Turns.Where(t => t.Role == TurnRole.Learner && !t.Retried).ToList();
+        return $"Занятие закончено. Ответов: {said.Count}, без исправлений: {said.Count(t => t.Verdict is "correct" or "natural_variant")}." + List("Знаете", PointStatus.Known) + List("Частично", PointStatus.Partial) + List("Повторить", PointStatus.Repeat)
+            + "\nОшибки и давние темы вернутся в «Занятии дня».";
+    }
+
+    string Summary(Session s)
+    {
+        var said = s.Turns.Where(t => t.Role == TurnRole.Learner && !t.Retried).ToList();
+        var (good, repeat) = memory.Summary(s); static string List(IReadOnlyList<Skill> k) => string.Join("; ", k.Select(x => x.Title));
+        return $"Сцена закончена. Ваших фраз: {said.Count}, без исправлений: {said.Count(t => t.Verdict is "correct" or "natural_variant")}."
+            + (good.Count > 0 ? $"\nПолучилось: {List(good)}." : "") + (repeat.Count > 0 ? $"\nПовторить: {List(repeat)}." : "") + "\nВыберите следующую сцену слева.";
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)] Task PlayAsync(TurnViewModel t) => SpeakAsync(t.Turn.Ja, 1);
+    [RelayCommand(AllowConcurrentExecutions = true)] Task PlaySlowAsync(TurnViewModel t) => SpeakAsync(t.Turn.Ja, 0.75);
+    [RelayCommand(AllowConcurrentExecutions = true)] Task PlayHintAsync(TurnViewModel t) => SpeakAsync(t.Turn.HintKana!, 1);
+    [RelayCommand(AllowConcurrentExecutions = true)] Task PlayRecommendedAsync(TurnViewModel t) => SpeakAsync(t.Turn.Recommended!, 1);
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    Task PreviewVoiceAsync() { settingsView.VoiceMessage = null; return SpeakAsync("はじめまして。どうぞよろしくお願いします。", 1, onError: m => settingsView.VoiceMessage = m); }
+    [RelayCommand] void StopAudio() => playing?.Cancel();
+
+    async Task SpeakAsync(string text, double factor, Stopwatch? sinceSend = null, Action<string>? onError = null)
+    {
+        if (IsRecording) return;
+        StopAudio(); if (text.Length == 0) return;
+        using var cts = playing = new CancellationTokenSource();
+        try
+        {
+            var key = (text, settings.Voice, Math.Max(0.5, settings.Speed * factor));
+            if (!sounds.TryGetValue(key, out var clip)) { clip = await tts.SynthesizeAsync(text, key.Voice, key.Item3, cts.Token); if (sounds.Count > 100) sounds.Clear(); sounds[key] = clip; }
+            if (sinceSend is not null) log.LogInformation("От отправки до озвучки {Milliseconds} мс", sinceSend.ElapsedMilliseconds);
+            await player.PlayAsync(clip, cts.Token);
+        }
+        catch (OperationCanceledException) { }
+        catch (SpeechException e) { log.LogWarning(e, "Озвучка"); if (onError is null) Message = e.Message; else onError(e.Message); }
+        finally { if (playing == cts) playing = null; }
+    }
+}

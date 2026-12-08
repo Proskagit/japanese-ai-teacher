@@ -1,0 +1,14 @@
+bin/
+obj/
+.local/
+.vs/
+.DS_Store
+*.user
+*.pdf
+*.db
+*.db-*
+*.jcbackup
+*.wav
+# Личные заметки и опыты начала проекта: репозиторий публичный.
+docs/phase0/
+spikes/

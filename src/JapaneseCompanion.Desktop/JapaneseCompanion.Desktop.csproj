@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(DesktopFramework)</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>JapaneseCompanion</AssemblyName>
+    <RootNamespace>JapaneseCompanion.Desktop</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../JapaneseCompanion.Core/JapaneseCompanion.Core.csproj" />
+    <ProjectReference Include="../JapaneseCompanion.Infrastructure/JapaneseCompanion.Infrastructure.csproj" />
+    <ProjectReference Include="../JapaneseCompanion.Platform.$(JcPlatform)/JapaneseCompanion.Platform.$(JcPlatform).csproj" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
+  </ItemGroup>
+</Project>

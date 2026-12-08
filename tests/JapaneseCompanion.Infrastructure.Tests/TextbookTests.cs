@@ -1,0 +1,80 @@
+using JapaneseCompanion.Core.Ai;
+using JapaneseCompanion.Core.Conversation;
+using JapaneseCompanion.Core.Textbook;
+using JapaneseCompanion.Infrastructure.Japanese;
+using JapaneseCompanion.Infrastructure.Persistence;
+using JapaneseCompanion.Infrastructure.Textbook;
+using UglyToad.PdfPig.Writer;
+
+/// <summary>Строки ниже придуманы для тестов, это не текст учебника.</summary>
+public class TextbookTests : IDisposable
+{
+    readonly Db db = new(); readonly KanaReader kana = new(); readonly TextbookStore store;
+    public TextbookTests() => store = new(db.Factory, kana);
+    public void Dispose() => db.Dispose();
+
+    static OcrPage Page(int n, params string[] lines) => new(n, [.. lines.Select((t, i) => new OcrLine(t.TrimEnd('~'), 0.1, 0.05 * i, 0.5, 0.02, t.EndsWith('~') ? 0.4 : 0.95))]);
+    static ParsedBook Book(PageNumbers? numbers = null) => TextbookParser.Parse([
+        Page(1, "まえがき"), Page(2, "第1課", "文型", "1.ねこです。", "2.いぬです。", "例文", "1.ねこですか。", "……はい、ねこです。"), Page(3, "だいめい", "A:こんにちは。", "B:こんにちは。"), Page(4, "練習A", "1.とりです。~", "44"),
+        Page(5, "第0課", "文型", "1.山へ行きます。", "文例", "1.海へ行きますか。"), Page(6, "復習A", "1.さかなです。"), Page(7, "学習項目一覧"),
+        Page(8, [.. Enumerable.Range(1, 10).Select(i => $"ことば(言葉){i}"), "ながいことば[～を]", "(長い言葉)2.14"])], numbers);
+
+    [Fact]
+    public void Lessons_sections_and_items_are_found()
+    {
+        var f = Book().Fragments; Assert.Equal(["1文型", "1文型", "1例文", "1会話", "1練習A", "2文型", "2例文", "2復習"], f.Select(x => $"{x.Lesson}{x.Section}"));
+        Assert.Equal("1.ねこですか。\n……はい、ねこです。", f[2].Text); Assert.Equal(3, f[3].Text.Split('\n').Length); Assert.Equal(FragmentStatus.Review, f[4].Status); Assert.Equal("1.とりです。", f[4].Text); Assert.Null(f[0].PrintedPage);
+    }
+
+    [Fact]
+    public void Index_words_have_lessons() { var w = Book().Words; Assert.Equal(11, w.Count); Assert.Equal(("ながいことば[～を]", "長い言葉", 2), (w[^1].Kana, w[^1].Written, w[^1].Lesson)); }
+
+    [Fact]
+    public void Swapped_pages_are_put_in_printed_order()
+    {
+        var n = PageNumbers.For("8C26C2585F48D0E949E57BFE2AFFDF3F93BB0094DFEFD1C2522267567476DF78")!; Assert.Equal((74, 73, 40), (n.Printed(93), n.Printed(94), n.Printed(60))); Assert.Null(n.Printed(21)); Assert.Null(PageNumbers.For("x"));
+        var f = TextbookParser.Parse([Page(86, "文型", "1.いち", "例文", "1.に"), Page(93, "文型", "1.さん", "例文", "1.よん"), Page(94, "問題", "1.ご")], n).Fragments; Assert.Equal(1, f.Single(x => x.Section == "問題").Lesson); Assert.Equal(2, f[^1].Lesson);
+    }
+
+    [Fact]
+    public async Task Search_finds_kanji_by_reading_and_edits_survive_reimport()
+    {
+        await store.ReplaceAsync(new() { Title = "a", Path = "a", Hash = "1" }, Fill(Book())); var f = Assert.Single(await store.FragmentsAsync(null, "やまへ")); Assert.Equal(2, f.Lesson);
+        Assert.Empty(await store.FragmentsAsync(1, "やまへ")); Assert.Empty(await store.FragmentsAsync(null, "ひこうき")); Assert.Empty(await store.FragmentsAsync(null, "。"));
+        await store.SaveTextAsync(f, "1.川へ行きます。"); await store.ReplaceAsync(new() { Title = "b", Path = "b", Hash = "2" }, Fill(Book()));
+        Assert.Equal((FragmentStatus.Checked, "1.川へ行きます。"), Assert.Single(await store.FragmentsAsync(null, "かわへ")) is var g ? (g.Status, g.Text) : default); Assert.Equal(8, (await store.FragmentsAsync(null, null)).Count);
+    }
+    ParsedBook Fill(ParsedBook b) { foreach (var f in b.Fragments) f.Key = TextbookImporter.SearchKey(f.Text, kana); return b; }
+
+    class NoOcr : IPageOcr { public Task<IReadOnlyList<OcrPage>> ReadAsync(string folder, IProgress<int> done, CancellationToken ct) => throw new InvalidOperationException(); }
+
+    [Fact]
+    public async Task Text_layer_is_read_and_unknown_book_is_refused()
+    {
+        var b = new PdfDocumentBuilder(); var font = b.AddStandard14Font(UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14Font.Helvetica); var p = b.AddPage(600, 800);
+        p.AddText("First line of the page", 20, new(60, 700), font); p.AddText("Second line", 12, new(60, 600), font); var path = Path.Combine(db.Dir, "t.pdf"); await File.WriteAllBytesAsync(path, b.Build(), TestContext.Current.CancellationToken);
+        using (var pdf = PdfFile.Open(path)) { var t = PdfFile.Text(pdf.GetPage(1))!; Assert.Equal(["Firstlineofthepage", "Secondline"], t.Lines.Select(l => l.Text)); Assert.InRange(t.Lines[0].Y, 0.08, 0.12); }
+        var importer = new TextbookImporter(store, new NoOcr(), kana, TimeProvider.System);
+        await Assert.ThrowsAsync<TextbookException>(() => importer.ImportAsync(path, new Progress<string>(), default)); Assert.Null(await store.CurrentAsync());
+        await File.WriteAllTextAsync(path, "не pdf", TestContext.Current.CancellationToken); await Assert.ThrowsAsync<TextbookException>(() => importer.ImportAsync(path, new Progress<string>(), default));
+    }
+
+    const string Ok = """{"verdict":"correct","recommended":"","explanationRu":""}""", Ask = """{"questionJa":"どこへ 行（い）きますか。","questionKana":"どこへ こうきますか。","questionRu":"Куда вы идёте?","hintJa":"昼ごはんを食べます。","hintKana":"ちゅうごはんを たべます。","hintRu":"Обедаю.","sampleKana":"","sampleRu":"Перевод образца."}""";
+
+    [Fact]
+    public async Task Lesson_asks_six_questions_with_real_source()
+    {
+        await store.ReplaceAsync(new() { Title = "a", Path = "a", Hash = "1" }, Fill(Book())); var ai = new FakeAi(false).Text([Ask, .. Enumerable.Repeat(new[] { Ok, Ask }, 5).SelectMany(x => x), Ok]); var d = new DialogueService(db.Store, [ai], kana, TimeProvider.System, null, store);
+        var s = await d.StartAsync(LessonPractice.SceneId(2), "fake"); Assert.Equal("どこへいきますか。", s.Turns[0].Kana.Replace(" ", "")); Assert.Equal("ひるごはんをたべます。", s.Turns[0].HintKana); Assert.Matches("Чтение: (やまへいきます|うみへいきますか)。\nПеревод AI: Перевод образца.$", s.Turns[0].Task); Assert.Matches("^урок 2, с. PDF 5, (文型|例文)$", s.Turns[0].Source);
+        var repeat = await d.AnswerAsync(s, await d.AddLearnerTurnAsync(s, "もういちどおねがいします", null), default); Assert.Equal(s.Turns[0].Kana, repeat.Kana); Assert.Equal("1", s.LineId);
+        for (int i = 0; i < 6; i++) await d.AnswerAsync(s, await d.AddLearnerTurnAsync(s, "かいしゃへいきます", null), default);
+        Assert.Equal(SessionStatus.Finished, s.Status); Assert.Equal(6, ai.Requests.Count(r => r.Name == "question")); Assert.Null(s.Turns[^1].Source);
+    }
+
+    [Fact]
+    public async Task Failed_lesson_start_keeps_current_session()
+    {
+        var d = new DialogueService(db.Store, [new FakeAi(false)], kana, TimeProvider.System, null, store); var s = await d.StartAsync("cafe", "fake");
+        Assert.Contains("не найден", (await Assert.ThrowsAsync<AiException>(() => d.StartAsync("lesson-3", "fake"))).Message); Assert.Equal(s.Id, (await db.Store.FindActiveAsync())!.Id);
+    }
+}

@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <ItemGroup><EmbeddedResource Include="Learning/course.txt" LogicalName="course.txt" /></ItemGroup>
+</Project>

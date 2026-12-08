@@ -1,0 +1,341 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:JapaneseCompanion.Desktop.ViewModels" xmlns:c="using:JapaneseCompanion.Core.Conversation" xmlns:s="using:JapaneseCompanion.Core.Speech" xmlns:v="using:JapaneseCompanion.Desktop.Views" xmlns:p="using:JapaneseCompanion.Infrastructure.Persistence"
+        x:Class="JapaneseCompanion.Desktop.Views.MainWindow" x:DataType="vm:MainViewModel" Title="Japanese Companion" Width="1060" Height="780" MinWidth="880" MinHeight="600" WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBrush}">
+  <Window.KeyBindings><KeyBinding Gesture="F2" Command="{Binding ToggleRecordingCommand}" /></Window.KeyBindings>
+  <Grid ColumnDefinitions="230,*">
+    <Border Background="{DynamicResource SideBrush}" Padding="14">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <StackPanel Spacing="6">
+          <Button Content="Занятие дня" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="Слова, повторение, новая тема и разговор: около 15 минут" IsEnabled="{Binding CanStart}" Command="{Binding StartDailyCommand}" />
+          <Button Content="Проверить уровень" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="Короткие задания по темам уроков 1–6, без подсказок" IsEnabled="{Binding CanStart}" Command="{Binding StartDiagnosticCommand}" />
+          <TextBlock Text="Новая сцена" FontWeight="SemiBold" Margin="0,8,0,0" />
+          <ItemsControl ItemsSource="{Binding SceneList}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="c:Scene">
+                <Button Content="{Binding Title}" ToolTip.Tip="{Binding Goal}" HorizontalAlignment="Stretch" Margin="0,0,0,5" IsEnabled="{Binding $parent[Window].((vm:MainViewModel)DataContext).CanStart}"
+                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).StartSceneCommand}" CommandParameter="{Binding}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="Прошлые занятия" FontWeight="SemiBold" Margin="0,12,0,0" />
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" Margin="0,6">
+          <ItemsControl ItemsSource="{Binding History}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:HistoryItem">
+                <Button HorizontalAlignment="Stretch" Background="Transparent" Padding="6,4" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenHistoryCommand}" CommandParameter="{Binding}">
+                  <StackPanel><TextBlock Text="{Binding Title}" /><TextBlock Classes="muted" Text="{Binding Details}" /></StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <StackPanel Grid.Row="2" Spacing="4">
+          <ItemsControl ItemsSource="{Binding Engines}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:EngineViewModel">
+                <StackPanel>
+                  <TextBlock Classes="muted" Text="{Binding Text}" />
+                  <Button Classes="small" Content="Запустить снова" IsVisible="{Binding IsFailed}" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).StartEnginesCommand}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="muted" Text="{Binding Settings.Credit}" />
+          <Button Content="Учебник" HorizontalAlignment="Stretch" Command="{Binding ToggleTextbookCommand}" />
+          <Button Content="Мой прогресс" HorizontalAlignment="Stretch" Command="{Binding ToggleProgressCommand}" />
+          <Button Content="Настройки" HorizontalAlignment="Stretch" Command="{Binding ToggleSettingsCommand}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto,Auto" Margin="20,14">
+      <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+        <StackPanel><TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" /><TextBlock Classes="muted" Text="{Binding Goal}" /></StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <CheckBox Content="Перевод" IsChecked="{Binding ShowRu}" />
+          <CheckBox Content="Romaji" IsChecked="{Binding ShowRomaji}" />
+          <Button Content="К текущей сцене" IsVisible="{Binding IsHistory}" Command="{Binding BackToCurrentCommand}" />
+        </StackPanel>
+      </Grid>
+
+      <ScrollViewer x:Name="Scroll" Grid.Row="1">
+        <ItemsControl ItemsSource="{Binding Turns}" Margin="0,0,14,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:TurnViewModel">
+              <Panel Margin="0,0,0,12">
+                <Border IsVisible="{Binding IsPartner}" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,90,0" HorizontalAlignment="Left">
+                  <StackPanel Spacing="4">
+                    <SelectableTextBlock Text="{Binding TaskTitle}" FontFamily="{DynamicResource JapaneseFont}" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="{Binding TaskTitle, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <SelectableTextBlock Text="{Binding TaskText}" FontFamily="{DynamicResource JapaneseFont}" TextWrapping="Wrap" LineHeight="22" IsVisible="{Binding TaskText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <StackPanel Spacing="2" IsVisible="{Binding HasSample}">
+                      <WrapPanel>
+                        <TextBlock Classes="muted" Text="Пример:" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <SelectableTextBlock v:Marked.Wrong="{Binding SampleCue}" FontFamily="{DynamicResource JapaneseFont}" FontSize="16" TextWrapping="Wrap" />
+                        <TextBlock Text="→" FontSize="16" Margin="8,0" />
+                        <SelectableTextBlock v:Marked.Right="{Binding SampleAnswer}" FontFamily="{DynamicResource JapaneseFont}" FontSize="16" TextWrapping="Wrap" />
+                      </WrapPanel>
+                      <TextBlock Classes="muted" Text="{Binding SampleRomaji}" IsVisible="{Binding Owner.ShowRomaji}" />
+                      <TextBlock Classes="muted" Text="{Binding SampleRu}" IsVisible="{Binding ShowSampleRu}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Cue}" FontSize="19" TextWrapping="Wrap" Margin="0,4,0,0" IsVisible="{Binding Cue, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <StackPanel Spacing="4" IsVisible="{Binding HasJapanese}">
+                      <SelectableTextBlock Classes="ja" Text="{Binding Kana}" />
+                      <TextBlock Classes="muted" Text="{Binding Romaji}" IsVisible="{Binding Owner.ShowRomaji}" />
+                      <TextBlock Text="{Binding Ru}" TextWrapping="Wrap" IsVisible="{Binding Owner.ShowRu}" />
+                    </StackPanel>
+                    <TextBlock Classes="muted" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Classes="muted" Text="{Binding Source}" IsVisible="{Binding Source, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
+                      <Button Classes="small accent" Content="Дальше" IsVisible="{Binding CanContinue}" Command="{Binding Owner.ContinueCommand}" CommandParameter="{Binding}" />
+                      <Button Classes="small" Content="Слушать" IsVisible="{Binding HasJapanese}" Command="{Binding Owner.PlayCommand}" CommandParameter="{Binding}" />
+                      <Button Classes="small" Content="Медленно" IsVisible="{Binding HasJapanese}" Command="{Binding Owner.PlaySlowCommand}" CommandParameter="{Binding}" />
+                      <Button Classes="small" Content="Страница" IsVisible="{Binding Source, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding Owner.OpenSourceCommand}" CommandParameter="{Binding}" />
+                      <Button Classes="small" Content="Подсказка" IsVisible="{Binding HasHint}" Command="{Binding Owner.ToggleHintCommand}" CommandParameter="{Binding}" />
+                      <Button Classes="small" Content="Не знаю" IsVisible="{Binding CanGiveUp}" Command="{Binding Owner.GiveUpCommand}" CommandParameter="{Binding}" />
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding ShowHint}" Orientation="Horizontal" Spacing="8">
+                      <SelectableTextBlock Classes="ja" Text="{Binding HintKana}" FontSize="16" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding HintRu}" VerticalAlignment="Center" />
+                      <Button Classes="small" Content="Слушать" Command="{Binding Owner.PlayHintCommand}" CommandParameter="{Binding}" />
+                    </StackPanel>
+                    <Panel IsVisible="{Binding ShowHint}"><TextBlock Classes="muted" Text="{Binding HintRomaji}" IsVisible="{Binding Owner.ShowRomaji}" /></Panel>
+                  </StackPanel>
+                </Border>
+                <Border IsVisible="{Binding IsLearner}" Background="{DynamicResource LearnerBrush}" CornerRadius="10" Padding="14,10" Margin="90,0,0,0" HorizontalAlignment="Right">
+                  <StackPanel Spacing="4">
+                    <SelectableTextBlock Classes="ja" v:Marked.Wrong="{Binding Said}" />
+                    <TextBlock Text="{Binding VerdictText}" IsVisible="{Binding IsGood}" Foreground="{DynamicResource GoodBrush}" FontSize="13" />
+                    <TextBlock Text="{Binding VerdictText}" IsVisible="{Binding IsDoubt}" Foreground="{DynamicResource FixBrush}" FontSize="13" FontWeight="SemiBold" />
+                    <StackPanel IsVisible="{Binding HasCorrection}" Orientation="Horizontal" Spacing="8">
+                      <SelectableTextBlock Classes="ja" v:Marked.Right="{Binding Better}" />
+                      <Button Classes="small" Content="Слушать" Command="{Binding Owner.PlayRecommendedCommand}" CommandParameter="{Binding}" />
+                    </StackPanel>
+                    <Panel IsVisible="{Binding HasCorrection}"><TextBlock Classes="muted" Text="{Binding RecommendedRomaji}" IsVisible="{Binding Owner.ShowRomaji}" /></Panel>
+                    <StackPanel IsVisible="{Binding Explanation, Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" />
+                      <TextBlock Classes="muted" Text="{Binding ExplanationSource}" IsVisible="{Binding ExplanationSource, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <TextBlock Classes="muted" Text="Вы ответили на этот вопрос заново" IsVisible="{Binding IsRetried}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Button Classes="small" Content="Ответить заново" IsVisible="{Binding CanRedo}" Command="{Binding Owner.RedoCommand}" CommandParameter="{Binding}" />
+                      <Button Classes="small" Content="{Binding DisputeText}" IsVisible="{Binding CanDispute}" Command="{Binding Owner.DisputeCommand}" CommandParameter="{Binding}" />
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding CanRetry}" Orientation="Horizontal" Spacing="6">
+                      <Button Classes="small" Content="Повторить" Command="{Binding Owner.RetryCommand}" CommandParameter="{Binding}" />
+                      <Button Classes="small" Content="Изменить" Command="{Binding Owner.EditPendingCommand}" CommandParameter="{Binding}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </Panel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <Popup x:Name="WordPopup" Grid.Row="1" Placement="Top" IsLightDismissEnabled="True" ShouldUseOverlayLayer="True">
+        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource MutedBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" MaxWidth="340">
+          <StackPanel Spacing="2">
+            <TextBlock Text="{Binding WordText}" FontFamily="{DynamicResource JapaneseFont}" FontSize="18" />
+            <TextBlock Text="{Binding WordRu}" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" Text="Перевод AI" IsVisible="{Binding WordFromAi}" />
+          </StackPanel>
+        </Border>
+      </Popup>
+
+      <StackPanel Grid.Row="2" Spacing="6" Margin="0,8">
+        <Border IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Background="{DynamicResource NoticeBrush}" CornerRadius="8" Padding="12,8"><TextBlock Text="{Binding Message}" TextWrapping="Wrap" /></Border>
+        <StackPanel IsVisible="{Binding IsBusy}" Orientation="Horizontal" Spacing="10">
+          <TextBlock Classes="muted" Text="Собеседник думает…" VerticalAlignment="Center" />
+          <Button Classes="small" Content="Остановить" Command="{Binding CancelAnswerCommand}" />
+        </StackPanel>
+        <TextBlock Classes="muted" Text="{Binding Heard}" IsVisible="{Binding Heard, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+
+      <StackPanel Grid.Row="3" Spacing="8" IsEnabled="{Binding CanTalk}">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Button x:Name="MicButton" Content="{Binding MicText}" Classes.recording="{Binding IsRecording}" IsEnabled="{Binding CanRecord}" Command="{Binding ToggleRecordingCommand}" Padding="16,10" Margin="0,0,8,0" MinWidth="136" HorizontalContentAlignment="Center" />
+          <TextBox x:Name="InputBox" Grid.Column="1" Text="{Binding Input}" FontFamily="{DynamicResource JapaneseFont}" FontSize="19" PlaceholderText="Скажите или напишите: mizu o kudasai" MaxLength="{x:Static vm:MainViewModel.MaxInput}" />
+          <Button Grid.Column="2" Content="Отправить" Classes="accent" IsEnabled="{Binding CanSend}" Command="{Binding SendCommand}" Padding="16,10" Margin="8,0,0,0" />
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <ComboBox SelectedIndex="{Binding KanaModeIndex}" ToolTip.Tip="Заглавные буквы всегда дают катакану">
+            <ComboBoxItem>Romaji → хирагана</ComboBoxItem>
+            <ComboBoxItem>Romaji → катакана</ComboBoxItem>
+            <ComboBoxItem>Без преобразования (IME)</ComboBoxItem>
+          </ComboBox>
+          <ToggleButton Content="Клавиатура" IsChecked="{Binding ShowKeyboard}" />
+          <Button Content="Остановить звук" Command="{Binding StopAudioCommand}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding UsesCloud}">
+          <TextBlock Classes="muted" Text="Используется подписка ChatGPT" VerticalAlignment="Center" />
+          <Button Classes="small" Content="Управлять расходом" Command="{Binding Settings.ManageUsageCommand}" />
+        </StackPanel>
+        <StackPanel x:Name="Keyboard" IsVisible="{Binding ShowKeyboard}" />
+      </StackPanel>
+
+      <Border Grid.RowSpan="4" IsVisible="{Binding ShowSettings}" Background="{DynamicResource PageBrush}">
+        <ScrollViewer DataContext="{Binding Settings}" x:DataType="vm:SettingsViewModel">
+          <StackPanel Spacing="10" MaxWidth="600" HorizontalAlignment="Left">
+            <TextBlock Text="Настройки" FontSize="22" FontWeight="SemiBold" />
+            <TextBlock Text="Микрофон" FontWeight="SemiBold" />
+            <ComboBox ItemsSource="{Binding Microphones}" SelectedItem="{Binding Microphone}" MinWidth="360" />
+            <TextBlock Text="Голос собеседника" FontWeight="SemiBold" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <ComboBox ItemsSource="{Binding Voices}" SelectedItem="{Binding Voice}" MinWidth="360"><ComboBox.ItemTemplate><DataTemplate x:DataType="s:Voice"><TextBlock Text="{Binding Title}" FontFamily="{DynamicResource JapaneseFont}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+              <Button Content="Прослушать" IsEnabled="{Binding Voice, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).PreviewVoiceCommand}" />
+            </StackPanel>
+            <TextBlock Text="{Binding VoiceMessage}" TextWrapping="Wrap" IsVisible="{Binding VoiceMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Text="{Binding SpeedText}" />
+            <Slider Minimum="0.6" Maximum="1.3" Value="{Binding Speed}" Width="360" HorizontalAlignment="Left" />
+            <CheckBox Content="Сразу озвучивать реплики" IsChecked="{Binding AutoPlay}" />
+            <TextBlock Text="Преподаватель" FontWeight="SemiBold" Margin="0,10,0,0" />
+            <TextBlock Classes="muted" Text="Локальный режим бесплатен и работает без интернета: собеседник говорит подготовленными репликами. С ChatGPT разговор свободный и идёт за счёт вашей подписки. Выбор действует для новых сцен." />
+            <TextBlock Classes="muted" Text="В OpenAI уходят ваша фраза, последние реплики, описание сцены, до трёх слабых мест с примерами и до пяти слов, которые вы учите. В уроках 1–12 уходят задание, образец и ваш ответ, если он не совпал с образцом; в уроках 13–25 — один короткий фрагмент учебника и слова этого урока. Звук не отправляется. OpenAI предупреждает: за доступ из неподдерживаемой страны аккаунт могут заблокировать." />
+            <CheckBox Content="Свободный диалог через ChatGPT" IsChecked="{Binding UseChatGpt}" IsEnabled="{Binding IsSignedIn}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Продолжить с ChatGPT" IsVisible="{Binding !IsSignedIn}" Command="{Binding SignInCommand}" />
+              <Button Content="Отменить вход" IsVisible="{Binding SignInCommand.IsRunning}" Command="{Binding SignInCancelCommand}" />
+              <Button Content="Выйти из ChatGPT" IsVisible="{Binding IsSignedIn}" Command="{Binding SignOutCommand}" />
+            </StackPanel>
+            <TextBlock Text="{Binding AccountMessage}" TextWrapping="Wrap" IsVisible="{Binding AccountMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Text="Не больше запросов в ChatGPT за день" />
+            <NumericUpDown Minimum="0" Maximum="1000" Increment="10" FormatString="0" Value="{Binding CloudLimit}" Width="160" HorizontalAlignment="Left" />
+            <StackPanel Spacing="8" DataContext="{Binding Backup}" x:DataType="vm:BackupViewModel">
+              <TextBlock Text="Копии прогресса" FontWeight="SemiBold" Margin="0,10,0,0" />
+              <TextBlock Classes="muted" Text="Каждый день при запуске программа сама сохраняет копию на этом ПК и хранит 14 последних. В копии ваши занятия, слова, настройки и распознанный текст учебника. PDF и входа в ChatGPT в ней нет." />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Name="ExportButton" Content="Сохранить в файл…" />
+                <Button Name="RestoreButton" Content="Восстановить из файла…" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Copies.Count}">
+                <ComboBox ItemsSource="{Binding Copies}" SelectedItem="{Binding Copy}" MinWidth="330">
+                  <ComboBox.ItemTemplate><DataTemplate x:DataType="p:LocalCopy"><TextBlock Text="{Binding Title}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Content="Восстановить эту" Command="{Binding ChooseCommand}" CommandParameter="{Binding Copy.Path}" />
+              </StackPanel>
+              <TextBlock TextWrapping="Wrap"><Run Text="Папка для второй копии: " /><Run Text="{Binding FolderText, Mode=OneWay}" /></TextBlock>
+              <TextBlock Classes="muted" Text="Спасёт, если сломается диск. Выберите флешку, другой диск или папку Яндекс Диска. Копия обновляется при запуске и после каждого законченного занятия." />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Name="FolderButton" Content="Выбрать папку…" />
+                <Button Content="Не копировать" IsVisible="{Binding Folder, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding ClearFolderCommand}" />
+              </StackPanel>
+              <Border Classes="card" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding Question}" TextWrapping="Wrap" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Восстановить и перезапустить" Classes="accent" Command="{Binding RestoreCommand}" />
+                    <Button Content="Отмена" Command="{Binding CancelCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+            <Button Content="Закрыть" Classes="accent" Margin="0,10,0,0" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleSettingsCommand}" />
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <Border Grid.RowSpan="4" IsVisible="{Binding Progress, Converter={x:Static ObjectConverters.IsNotNull}}" Background="{DynamicResource PageBrush}">
+        <ScrollViewer DataContext="{Binding Progress}" x:DataType="vm:ProgressViewModel">
+          <StackPanel Spacing="8" Margin="0,0,14,0">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel><TextBlock Text="Мой прогресс" FontSize="22" FontWeight="SemiBold" /><TextBlock Classes="muted" Text="{Binding Totals}" /></StackPanel>
+              <Button Grid.Column="1" Content="Закрыть" Classes="accent" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleProgressCommand}" />
+            </Grid>
+            <TextBlock Text="Слабые места" FontSize="17" FontWeight="SemiBold" Margin="0,8,0,0" />
+            <TextBlock Classes="muted" Text="Пока нет. Сюда попадает то, в чём вы ошиблись дважды за последние 10 раз." IsVisible="{Binding !Weak.Count}" />
+            <ItemsControl ItemsSource="{Binding Weak}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SkillItem">
+                  <Border Background="{DynamicResource NoticeBrush}" CornerRadius="8" Padding="12,8" Margin="0,0,0,6">
+                    <StackPanel><TextBlock Text="{Binding Title}" FontFamily="{DynamicResource JapaneseFont}" FontWeight="SemiBold" /><TextBlock Text="{Binding Example}" FontFamily="{DynamicResource JapaneseFont}" TextWrapping="Wrap" /></StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Темы уроков" FontSize="17" FontWeight="SemiBold" Margin="0,8,0,0" />
+            <TextBlock Classes="muted" Text="По заданиям из занятий и проверок. «Знаете» — в трёх последних ответах нет ошибок и подсказок." />
+            <ItemsControl ItemsSource="{Binding Points}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PointItem">
+                  <Grid ColumnDefinitions="70,340,*" Margin="0,3"><TextBlock Classes="muted" Text="{Binding Lesson}" /><TextBlock Grid.Column="1" Text="{Binding Title}" FontFamily="{DynamicResource JapaneseFont}" /><TextBlock Grid.Column="2" Text="{Binding Status}" /></Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Навыки в речи" FontSize="17" FontWeight="SemiBold" Margin="0,8,0,0" />
+            <TextBlock Classes="muted" Text="Освоено — это 5 верных фраз без подсказки, в 3 разных дня и в 2 сценах, и не меньше 80% верных из последних 10." />
+            <ItemsControl ItemsSource="{Binding Skills}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SkillItem">
+                  <Grid ColumnDefinitions="70,300,*" Margin="0,3"><TextBlock Classes="muted" Text="{Binding Lesson}" /><TextBlock Grid.Column="1" Text="{Binding Title}" FontFamily="{DynamicResource JapaneseFont}" /><TextBlock Grid.Column="2" Text="{Binding Status}" TextWrapping="Wrap" /></Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Слова" FontSize="17" FontWeight="SemiBold" Margin="0,8,0,0" />
+            <TextBlock Classes="muted" Text="Сюда попадают слова, перевод которых вы смотрели двойным щелчком." />
+            <ItemsControl ItemsSource="{Binding Words}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:WordItem">
+                  <Grid ColumnDefinitions="180,*,150,Auto" Margin="0,2">
+                    <TextBlock Text="{Binding Word}" FontFamily="{DynamicResource JapaneseFont}" FontSize="17" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="{Binding Ru}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Uses}" VerticalAlignment="Center" />
+                    <Button Grid.Column="3" Classes="small" Content="Убрать" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).DeleteWordCommand}" CommandParameter="{Binding}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <Border Grid.RowSpan="4" IsVisible="{Binding ShowTextbook}" Background="{DynamicResource PageBrush}">
+        <Grid DataContext="{Binding Textbook}" x:DataType="vm:TextbookViewModel" RowDefinitions="Auto,Auto,*">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+            <TextBlock Text="Учебник" FontSize="22" FontWeight="SemiBold" />
+            <Button Grid.Column="1" Content="Остановить импорт" IsVisible="{Binding ImportCommand.IsRunning}" Command="{Binding ImportCancelCommand}" />
+            <Button x:Name="ImportButton" Grid.Column="2" Content="Импортировать PDF" IsVisible="{Binding !ImportCommand.IsRunning}" Margin="8,0" />
+            <Button Grid.Column="3" Content="Закрыть" Classes="accent" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleTextbookCommand}" />
+          </Grid>
+          <StackPanel Grid.Row="1" Spacing="8" Margin="0,8">
+            <TextBlock Classes="muted" Text="Выберите PDF основного тома Minna no Nihongo. Распознавание займёт несколько минут и идёт на вашем ПК." IsVisible="{Binding !HasBook}" />
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasBook}">
+              <ComboBox ItemsSource="{Binding LessonNames}" SelectedIndex="{Binding LessonIndex}" MinWidth="130" />
+              <TextBox Text="{Binding Query}" PlaceholderText="Поиск: кандзи или кана" Width="220" FontFamily="{DynamicResource JapaneseFont}" />
+              <Button Content="Заниматься по уроку" IsEnabled="{Binding Lesson, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).StartLessonCommand}" />
+              <Button Content="Проверить себя" IsVisible="{Binding HasCourse}" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).TestLessonCommand}" />
+            </StackPanel>
+          </StackPanel>
+          <Grid Grid.Row="2" ColumnDefinitions="2*,3*" IsVisible="{Binding HasBook}">
+            <Grid RowDefinitions="*,Auto" Margin="0,0,12,0">
+              <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Background="Transparent">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:FragmentItem">
+                    <StackPanel><TextBlock Text="{Binding Text}" FontFamily="{DynamicResource JapaneseFont}" FontSize="16" TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis" /><TextBlock Classes="muted" Text="{Binding Details}" /></StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <StackPanel Grid.Row="1" Spacing="6" Margin="0,8,0,0" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Classes="muted" Text="Сверьте текст со сканом и при необходимости исправьте" />
+                <TextBox Text="{Binding EditText}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="150" FontFamily="{DynamicResource JapaneseFont}" FontSize="16" />
+                <Button Content="Проверено, дальше" Command="{Binding SaveTextCommand}" />
+              </StackPanel>
+            </Grid>
+            <Grid Grid.Column="1" RowDefinitions="Auto,*">
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+                <Button Classes="small" Content="Назад" Command="{Binding PreviousPageCommand}" /><Button Classes="small" Content="Вперёд" Command="{Binding NextPageCommand}" /><TextBlock Text="{Binding PageTitle}" VerticalAlignment="Center" />
+              </StackPanel>
+              <ScrollViewer Grid.Row="1">
+                <Viewbox Stretch="Uniform" VerticalAlignment="Top">
+                  <Canvas Width="1000" Height="{Binding ImageHeight}">
+                    <Image Source="{Binding PageImage}" Width="1000" Height="{Binding ImageHeight}" />
+                    <Border IsVisible="{Binding ShowFrame}" Canvas.Left="{Binding FrameX}" Canvas.Top="{Binding FrameY}" Width="{Binding FrameWidth}" Height="{Binding FrameHeight}" BorderBrush="#D2691E" BorderThickness="3" CornerRadius="6" />
+                  </Canvas>
+                </Viewbox>
+              </ScrollViewer>
+            </Grid>
+          </Grid>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

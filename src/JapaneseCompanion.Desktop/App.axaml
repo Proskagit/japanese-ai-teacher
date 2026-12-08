@@ -1,0 +1,30 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="JapaneseCompanion.Desktop.App" RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <FontFamily x:Key="JapaneseFont">Yu Gothic UI, Meiryo, Hiragino Sans, Segoe UI</FontFamily>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="PageBrush" Color="#FAFAF9" /><SolidColorBrush x:Key="SideBrush" Color="#EFF0EE" /><SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="LearnerBrush" Color="#E2EBF6" /><SolidColorBrush x:Key="LineBrush" Color="#D6D8D4" /><SolidColorBrush x:Key="MutedBrush" Color="#5C605B" />
+          <SolidColorBrush x:Key="GoodBrush" Color="#2B6E44" /><SolidColorBrush x:Key="FixBrush" Color="#97430D" /><SolidColorBrush x:Key="WrongBrush" Color="#C0261C" /><SolidColorBrush x:Key="NoticeBrush" Color="#FFF1D6" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="PageBrush" Color="#1B1C1F" /><SolidColorBrush x:Key="SideBrush" Color="#232529" /><SolidColorBrush x:Key="CardBrush" Color="#2B2D32" />
+          <SolidColorBrush x:Key="LearnerBrush" Color="#2B3A50" /><SolidColorBrush x:Key="LineBrush" Color="#3D4047" /><SolidColorBrush x:Key="MutedBrush" Color="#B3B6B2" />
+          <SolidColorBrush x:Key="GoodBrush" Color="#82CF9C" /><SolidColorBrush x:Key="FixBrush" Color="#F2B27C" /><SolidColorBrush x:Key="WrongBrush" Color="#FF8A80" /><SolidColorBrush x:Key="NoticeBrush" Color="#40382A" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /><Setter Property="FontSize" Value="13" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
+    <Style Selector="SelectableTextBlock.ja"><Setter Property="SelectionForegroundBrush" Value="White" /><Setter Property="FontFamily" Value="{DynamicResource JapaneseFont}" /><Setter Property="FontSize" Value="21" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
+    <Style Selector="Button.small"><Setter Property="Padding" Value="9,4" /><Setter Property="FontSize" Value="13" /></Style>
+    <Style Selector="Button.recording /template/ ContentPresenter"><Setter Property="Background" Value="#B3261E" /><Setter Property="Foreground" Value="White" /></Style>
+    <Style Selector="Button.key">
+      <Setter Property="Width" Value="38" /><Setter Property="Height" Value="32" /><Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="1" /><Setter Property="FontSize" Value="16" /><Setter Property="FontFamily" Value="{DynamicResource JapaneseFont}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="Focusable" Value="False" />
+    </Style>
+  </Application.Styles>
+</Application>

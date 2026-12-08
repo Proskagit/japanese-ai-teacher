@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/JapaneseCompanion.Core/JapaneseCompanion.Core.csproj" />
+    <Project Path="src/JapaneseCompanion.Desktop/JapaneseCompanion.Desktop.csproj" />
+    <Project Path="src/JapaneseCompanion.Infrastructure/JapaneseCompanion.Infrastructure.csproj" />
+    <Project Path="src/JapaneseCompanion.Platform.Mac/JapaneseCompanion.Platform.Mac.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/JapaneseCompanion.Core.Tests/JapaneseCompanion.Core.Tests.csproj" />
+    <Project Path="tests/JapaneseCompanion.Desktop.Tests/JapaneseCompanion.Desktop.Tests.csproj" />
+    <Project Path="tests/JapaneseCompanion.Infrastructure.Tests/JapaneseCompanion.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

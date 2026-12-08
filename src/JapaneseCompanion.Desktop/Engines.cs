@@ -1,0 +1,48 @@
+using JapaneseCompanion.Infrastructure;
+using JapaneseCompanion.Infrastructure.Ai;
+using JapaneseCompanion.Infrastructure.Speech;
+using Microsoft.Extensions.Logging;
+
+namespace JapaneseCompanion.Desktop;
+
+public enum EngineState { Starting, Ready, Failed }
+public interface IEngines { Task StartAsync(Action<string, EngineState> report, CancellationToken ct); }
+public record LocalHttp(HttpClient Ollama, HttpClient Voicevox);
+
+public record AppPaths(string Data, string Engines)
+{
+    /// <summary>Движки ищем в JC_ENGINES, затем в папке .local рядом с приложением и выше.</summary>
+    public static AppPaths Find()
+    {
+        var data = Environment.GetEnvironmentVariable("JC_DATA") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JapaneseCompanion");
+        var engines = Environment.GetEnvironmentVariable("JC_ENGINES");
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); engines is null && d is not null; d = d.Parent)
+            if (Directory.Exists(Path.Combine(d.FullName, ".local", "models"))) engines = Path.Combine(d.FullName, ".local");
+        return new(data, engines ?? Path.Combine(data, "engines"));
+    }
+}
+
+public class LocalEngines(AppPaths paths, EngineHost host, LocalHttp http, OllamaProvider ollama, ReazonSpeech asr, ILogger<LocalEngines> log) : IEngines
+{
+    static string Exe => OperatingSystem.IsWindows() ? ".exe" : "";
+
+    public Task StartAsync(Action<string, EngineState> report, CancellationToken ct)
+    {
+        async Task Run(string name, Func<Task> start)
+        {
+            report(name, EngineState.Starting);
+            try { await start(); report(name, EngineState.Ready); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+            catch (Exception e) { log.LogError(e, "Не запустился движок {Engine}", name); report(name, EngineState.Failed); }
+        }
+        return Task.WhenAll(
+            Run("Распознавание", asr.WarmUpAsync),
+            Run("Озвучка", () => host.EnsureAsync(http.Voicevox, "version", Path.Combine(paths.Engines, "voicevox", "run" + Exe), $"--host 127.0.0.1 --port {http.Voicevox.BaseAddress!.Port}", new Dictionary<string, string>(), TimeSpan.FromSeconds(90), ct)),
+            Run("Преподаватель", async () =>
+            {
+                var env = new Dictionary<string, string> { ["OLLAMA_HOST"] = http.Ollama.BaseAddress!.Authority, ["OLLAMA_MODELS"] = Path.Combine(paths.Engines, "models", "ollama") };
+                await host.EnsureAsync(http.Ollama, "api/version", Path.Combine(paths.Engines, "ollama", "ollama" + Exe), "serve", env, TimeSpan.FromSeconds(60), ct);
+                await ollama.WarmUpAsync(ct);
+            }));
+    }
+}
