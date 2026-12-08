@@ -152,7 +152,7 @@ public class UiTests : IDisposable
         vm.ShowRomaji = true; Assert.Contains("restoran", vm.Turns[^1].SampleRomaji!.Replace("resuto", "resto")); Shot(w, "marked-sample");
         vm.Input = "えきへしんぶんをかいます"; vm.SendCommand.Execute(null); await Until(() => !vm.IsBusy && vm.Turns[^2].HasCorrection && vm.Turns[^2].Kana.StartsWith("えきへ")); Assert.Equal(["へ"], vm.Turns[^2].Said.Where(p => p.Changed).Select(p => p.Text));
         vm.ToggleHintCommand.Execute(vm.Turns[^1]); Shot(w, "marked-answer"); w.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark; Shot(w, "marked-dark");
-        var said = w.GetVisualDescendants().OfType<SelectableTextBlock>().Last(b => b.Inlines?.Text == "えきへしんぶんをかいます"); var at = said.TranslatePoint(new(30, 12), w)!.Value;
+        var said = w.GetVisualDescendants().OfType<SelectableTextBlock>().Last(b => b.Inlines?.Text == "えきへしんぶんをかいます"); said.BringIntoView(); Dispatcher.UIThread.RunJobs(); var at = said.TranslatePoint(said.TextLayout.HitTestTextPosition(0).Center + new Point(4, 0), w)!.Value;
         for (int i = 0; i < 2; i++) { w.MouseDown(at, MouseButton.Left); w.MouseUp(at, MouseButton.Left); } await Until(() => vm.WordText == "えき");
     }
 
