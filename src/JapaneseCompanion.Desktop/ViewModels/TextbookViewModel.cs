@@ -87,7 +87,7 @@ public partial class TextbookViewModel(ITextbookStore store, TextbookImporter im
         try
         {
             bool added = await importer.ImportAsync(path, new Progress<string>(t => { if (ImportCommand.IsRunning) Message = t; }), ct);
-            Selected = null; await LoadAsync(); Message = added ? "Учебник импортирован." : "Этот файл уже импортирован.";
+            Selected = null; await LoadAsync(); Message = added ? "Учебник импортирован." : "Учебник разобран заново. Ваши правки сохранены.";
         }
         catch (OperationCanceledException) { Message = "Импорт остановлен, прежние данные на месте."; }
         catch (TextbookException e) { log.LogError(e, "Импорт учебника"); Message = e.Message; }

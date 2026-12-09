@@ -18,8 +18,18 @@ public static partial class TextbookParser
     [GeneratedRegex(@"^(文型|例文|文例|会話|練習\s*[ABC]|問題|復習\s*[A-Z])$")] private static partial Regex Heading();
     [GeneratedRegex("^(動詞のフォーム|学習項目一覧)$")] private static partial Regex Appendix();
     [GeneratedRegex(@"^第.{1,3}課$|^\d{1,3}$|^(ぶんけい|れいぶん|かいわ|れんしゅう|もんだい|ふくしゅう)$")] private static partial Regex Furniture();
-    [GeneratedRegex(@"^\d{1,2}\s*[.．]")] private static partial Regex Item();
+    /// <summary>Номер пункта: «5.». Точку OCR иногда читает как запятую, а значок диска перед номером — как скобки: «()2,1)», «(3.1)».</summary>
+    [GeneratedRegex(@"^(?:\(\)|[(（])?\d{1,2}\s*(?:[.．]|,(?=\d\)))")] private static partial Regex Item();
+    [GeneratedRegex(@"^[()（）\d\s.,]+$")] private static partial Regex Noise();
     [GeneratedRegex(@"^(?<k>[^()（）]*[ぁ-ゖァ-ヶー][^()（）]*?)(?:[(（](?<w>.+?)[)）])?\s*(?<l>\d{1,2})(?:[.,、・]\d{1,2})*$")] private static partial Regex IndexWord();
+
+    /// <summary>Задание 問題 на слух: в книге у него только пустые строки для ответа, текст звучит с диска.</summary>
+    public const string Listening = "聴解";
+    /// <summary>Поправка на неровную строку: номер пункта бывает чуть ниже первой строки текста рядом.</summary>
+    const double Slack = 0.01;
+
+    /// <summary>Разделы с пронумерованными упражнениями: у них картинки под текстом и продолжение на следующей странице.</summary>
+    static bool Exercises(string section) => section.StartsWith("練習") || section == "問題" || section == Listening;
 
     public static ParsedBook Parse(IEnumerable<OcrPage> pages, PageNumbers? numbers)
     {
@@ -35,34 +45,89 @@ public static partial class TextbookParser
             if (Has(Patterns) && Has(Examples) || (Has(Patterns) || Has(Examples)) && order >= start + 3) { lesson++; start = order; section = Patterns; }
             else if (lesson > 0 && order == start + 1) section = Dialogue;
             if (lesson == 0) continue;
-
-            var block = new List<OcrLine>();
-            void Flush()
-            {
-                if (block.Count > 0)
-                {
-                    double x = block.Min(l => l.X), y = block.Min(l => l.Y); var text = string.Join('\n', block.Select(l => l.Text.Trim()));
-                    double sure = block.Sum(l => l.Confidence * l.Text.Length) / block.Sum(l => l.Text.Length);
-                    fragments.Add(new()
-                    {
-                        Lesson = lesson, Section = section, PdfPage = page.Number, PrintedPage = numbers?.Printed(page.Number), Original = text, Text = text, Confidence = sure,
-                        X = x, Y = y, W = block.Max(l => l.X + l.W) - x, H = block.Max(l => l.Y + l.H) - y, Status = sure < 0.85 || block.Any(l => l.Confidence < 0.65) ? FragmentStatus.Review : FragmentStatus.Auto
-                    });
-                }
-                block.Clear();
-            }
-            foreach (var line in page.Lines)
-            {
-                var text = line.Text.Trim();
-                if (text.Length == 0 || Furniture().IsMatch(text)) continue;
-                if (Heading().IsMatch(text)) { Flush(); section = text.StartsWith(Review) ? Review : Name(line).Replace(" ", ""); continue; }
-                if (section != Dialogue && Item().IsMatch(text)) Flush();
-                block.Add(line);
-            }
-            Flush();
+            section = Read(page, lesson, section, fragments, numbers);
         }
         return new(fragments, words);
     }
+
+    /// <summary>
+    /// Одна страница. Номер пункта у левого края открывает полосу до следующего номера: всё в этой полосе, и колонка справа тоже, относится к пункту.
+    /// Строки ниже заголовка раздела относятся к нему. Возвращает раздел, которым страница закончилась.
+    /// </summary>
+    static string Read(OcrPage page, int lesson, string section, List<Fragment> fragments, PageNumbers? numbers)
+    {
+        var lines = Clean(page.Lines);
+        var headings = lines.Where(l => Heading().IsMatch(l.Text.Trim())).OrderBy(l => l.Y).ToList();
+        string SectionAt(double y) => headings.LastOrDefault(h => h.Y <= y + Slack) is { } h ? (h.Text.Trim().StartsWith(Review) ? Review : Name(h).Replace(" ", "")) : section;
+        OcrLine? HeadingAt(double y) => headings.LastOrDefault(h => h.Y <= y + Slack);
+        var anchors = lines.Where(l => !headings.Contains(l) && Item().IsMatch(l.Text.Trim()) && l.X < 0.3 && SectionAt(l.Y) != Dialogue).OrderBy(l => l.Y).ToList();
+
+        var groups = new List<(string Section, OcrLine? Anchor, OcrLine? Heading, List<OcrLine> Lines)>();
+        foreach (var line in lines.Where(l => !headings.Contains(l)))
+        {
+            var sec = SectionAt(line.Y); var heading = HeadingAt(line.Y);
+            // Номер пункта ищем только ниже заголовка своего раздела.
+            var anchor = sec == Dialogue ? null : anchors.LastOrDefault(a => a.Y <= line.Y + Slack && (heading is null || a.Y >= heading.Y - Slack));
+            var g = groups.FirstOrDefault(g => g.Section == sec && g.Anchor == anchor && g.Heading == heading);
+            if (g.Lines is null) groups.Add(g = (sec, anchor, heading, []));
+            if (line == anchor) g.Lines.Insert(0, line); else g.Lines.Add(line);
+        }
+
+        var made = new List<(Fragment Fragment, bool Item)>();
+        foreach (var g in groups.OrderBy(g => g.Lines.Min(l => l.Y)))
+        {
+            var text = string.Join('\n', g.Lines.Select(l => l.Text.Trim()));
+            double sure = g.Lines.Sum(l => l.Confidence * l.Text.Length) / Math.Max(1, g.Lines.Sum(l => l.Text.Length));
+            var review = sure < 0.85 || g.Lines.Any(l => l.Confidence < 0.65);
+            // Начало страницы до первого номера — хвост упражнения с прошлой страницы.
+            if (g.Anchor is null && g.Heading is null && Exercises(g.Section) && fragments.LastOrDefault() is { } last && last.Lesson == lesson && Exercises(last.Section) && last.PdfPage != page.Number)
+            {
+                last.Original += "\n" + text; last.Text = last.Original;
+                if (review) last.Status = FragmentStatus.Review;
+                continue;
+            }
+            double x = g.Lines.Min(l => l.X), y = g.Lines.Min(l => l.Y);
+            var name = g.Section == "問題" && g.Anchor is not null && Japanese(text) < 8 ? Listening : g.Section;
+            var f = new Fragment
+            {
+                Lesson = lesson, Section = name, PdfPage = page.Number, PrintedPage = numbers?.Printed(page.Number), Original = text, Text = text, Confidence = sure,
+                X = x, Y = y, W = g.Lines.Max(l => l.X + l.W) - x, H = g.Lines.Max(l => l.Y + l.H) - y, Status = review ? FragmentStatus.Review : FragmentStatus.Auto
+            };
+            fragments.Add(f); made.Add((f, g.Anchor is not null && Exercises(g.Section)));
+        }
+
+        // Картинки к упражнению OCR не читает: рамка пункта тянется до следующего пункта или до низа страницы и на всю ширину текста.
+        double right = Math.Min(0.97, Math.Max(page.Lines.Select(l => l.X + l.W).DefaultIfEmpty(0.9).Max(), 1.02 - page.Lines.Select(l => l.X).DefaultIfEmpty(0.1).Min()));
+        double bottom = Math.Max(0.94, page.Lines.Select(l => l.Y + l.H).DefaultIfEmpty(0).Max());
+        for (int i = 0; i < made.Count; i++)
+        {
+            if (!made[i].Item) continue;
+            var f = made[i].Fragment; var below = made.Skip(i + 1).Select(m => m.Fragment.Y).Concat(headings.Select(h => h.Y)).Where(y => y > f.Y + Slack).DefaultIfEmpty(bottom + Slack).Min() - Slack;
+            f.H = Math.Max(f.H, below - f.Y); f.W = Math.Max(f.W, right - f.X);
+        }
+        return headings.Count > 0 ? SectionAt(headings[^1].Y) : section;
+    }
+
+    /// <summary>
+    /// Шум распознавания: одну строку OCR иногда возвращает дважды, второй раз с ошибками. Из лежащих друг на друге строк оставляем более уверенную.
+    /// Колонтитулы и короткие обрывки из скобок и цифр, например рядом со значком диска, убираем.
+    /// </summary>
+    static List<OcrLine> Clean(IReadOnlyList<OcrLine> all)
+    {
+        static double Overlap(OcrLine a, OcrLine b)
+        {
+            double w = Math.Min(a.X + a.W, b.X + b.W) - Math.Max(a.X, b.X), h = Math.Min(a.Y + a.H, b.Y + b.H) - Math.Max(a.Y, b.Y);
+            return w <= 0 || h <= 0 ? 0 : w * h / Math.Max(1e-9, Math.Min(a.W * a.H, b.W * b.H));
+        }
+        var lines = all.Where(l => l.Text.Trim() is var t && t.Length > 0 && !Furniture().IsMatch(t) && !(t.Length <= 5 && Noise().IsMatch(t) && !Item().IsMatch(t))).ToList();
+        static string Bare(OcrLine l) => l.Text.Replace(" ", "").Trim();
+        // Кусок строки, прочитанный отдельно, уступает целой строке. Иначе остаётся более уверенная.
+        bool Loses(OcrLine a, OcrLine b) => Bare(b).Length > Bare(a).Length && Bare(b).Contains(Bare(a)) || !Bare(a).Contains(Bare(b)) && (b.Confidence > a.Confidence || b.Confidence == a.Confidence && lines.IndexOf(b) < lines.IndexOf(a))
+            || Bare(a) == Bare(b) && lines.IndexOf(b) < lines.IndexOf(a);
+        return [.. lines.Where(a => !lines.Any(b => b != a && Overlap(a, b) >= 0.5 && Loses(a, b)))];
+    }
+
+    static int Japanese(string text) => text.Count(c => c is >= '\u3040' and <= '\u30FF' or >= '\u4E00' and <= '\u9FFF');
 
     /// <summary>Заголовок 例文 иногда читается задом наперёд.</summary>
     static string Name(OcrLine l) => l.Text.Trim() is var t && t == "文例" ? Examples : t;

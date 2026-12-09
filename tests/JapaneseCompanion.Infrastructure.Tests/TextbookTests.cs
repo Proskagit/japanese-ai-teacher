@@ -33,7 +33,7 @@ public class TextbookTests : IDisposable
     public void Swapped_pages_are_put_in_printed_order()
     {
         var n = PageNumbers.For("8C26C2585F48D0E949E57BFE2AFFDF3F93BB0094DFEFD1C2522267567476DF78")!; Assert.Equal((74, 73, 40), (n.Printed(93), n.Printed(94), n.Printed(60))); Assert.Null(n.Printed(21)); Assert.Null(PageNumbers.For("x"));
-        var f = TextbookParser.Parse([Page(86, "文型", "1.いち", "例文", "1.に"), Page(93, "文型", "1.さん", "例文", "1.よん"), Page(94, "問題", "1.ご")], n).Fragments; Assert.Equal(1, f.Single(x => x.Section == "問題").Lesson); Assert.Equal(2, f[^1].Lesson);
+        var f = TextbookParser.Parse([Page(86, "文型", "1.いち", "例文", "1.に"), Page(93, "文型", "1.さん", "例文", "1.よん"), Page(94, "問題", "1.ごはんを たべましたか。")], n).Fragments; Assert.Equal(1, f.Single(x => x.Section == "問題").Lesson); Assert.Equal(2, f[^1].Lesson);
     }
 
     [Fact]
@@ -45,6 +45,50 @@ public class TextbookTests : IDisposable
         Assert.Equal((FragmentStatus.Checked, "1.川へ行きます。"), Assert.Single(await store.FragmentsAsync(null, "かわへ")) is var g ? (g.Status, g.Text) : default); Assert.Equal(8, (await store.FragmentsAsync(null, null)).Count);
     }
     ParsedBook Fill(ParsedBook b) { foreach (var f in b.Fragments) f.Key = TextbookImporter.SearchKey(f.Text, kana); return b; }
+
+    static OcrLine L(string text, double x, double y, double w = 0.4, double sure = 0.95) => new(text, x, y, w, 0.014, sure);
+    /// <summary>Урок, затем страницы упражнений с заданной разметкой.</summary>
+    static List<Fragment> Exercises(params OcrPage[] pages) => [.. TextbookParser.Parse([Page(1, "文型", "1.ねこです。", "例文", "1.ねこですか。"), Page(2, "A:はい。"), .. pages], null).Fragments.Where(f => f.PdfPage > 2)];
+
+    [Fact]
+    public void Line_read_twice_is_kept_once()
+    {
+        var f = Exercises(new OcrPage(3, [L("練習B", 0.1, 0.04, 0.07), L("b.れい:いぬ→ねこ", 0.1, 0.06, 0.6, 0), L("5.れい:いぬ→ねこ", 0.1, 0.06, 0.6, 0.9), L("1)とり→", 0.15, 0.09),
+            L("4.いっしょにやまへ", 0.1, 0.3, 0.3, 0.5), L("やまへ", 0.27, 0.3, 0.06, 0.6), L("いきませんか。", 0.37, 0.3, 0.14)]));
+        Assert.Equal(["5.れい:いぬ→ねこ\n1)とり→", "4.いっしょにやまへ\nいきませんか。"], f.Select(x => x.Text));
+    }
+
+    [Fact]
+    public void Dialogue_on_the_right_belongs_to_its_number_and_pictures_below_to_the_exercise()
+    {
+        var f = Exercises(new OcrPage(3, [L("練習C", 0.1, 0.04, 0.07), L("1.", 0.11, 0.09, 0.03), L("2. 例", 0.11, 0.38, 0.06), L("A:あさ なにを しますか。", 0.54, 0.1), L("B:パンを たべます。", 0.54, 0.12), L("A:どこへ いきますか。", 0.54, 0.39), L("6", 0.94, 0.13, 0.02)]));
+        Assert.Equal(["1.\nA:あさ なにを しますか。\nB:パンを たべます。", "2. 例\nA:どこへ いきますか。"], f.Select(x => x.Text));
+        Assert.Equal(0.38 - 0.01, f[0].Y + f[0].H, 3); Assert.True(f[1].Y + f[1].H >= 0.94); Assert.True(f[0].X + f[0].W >= 0.9);
+    }
+
+    [Fact]
+    public void Exercise_continues_on_next_page_and_listening_is_separate()
+    {
+        var f = Exercises(new OcrPage(3, [L("問題", 0.1, 0.05, 0.05), L("(19)", 0.06, 0.12, 0.8, 0.3), L("1.1)", 0.06, 0.123, 0.1), L("()2,1)()2)()3)()", 0.06, 0.26, 0.6), L("3.れい:あした(どこへ)いきますか。", 0.09, 0.73, 0.6), L("1)きのう(なにを)しましたか。", 0.15, 0.78, 0.5)]),
+            new OcrPage(4, [L("2)けさ(なにを)たべましたか。", 0.16, 0.06, 0.5), L("4.れい:ねこ(が)います。", 0.12, 0.15, 0.5)]));
+        Assert.Equal([TextbookParser.Listening, TextbookParser.Listening, "問題", "問題"], f.Select(x => x.Section));
+        Assert.Equal(["1.1)", "()2,1)()2)()3)()"], f.Take(2).Select(x => x.Text));
+        Assert.Equal((3, "3.れい:あした(どこへ)いきますか。\n1)きのう(なにを)しましたか。\n2)けさ(なにを)たべましたか。"), (f[2].PdfPage, f[2].Text)); Assert.Equal(4, f[3].PdfPage);
+    }
+
+    /// <summary>Строки распознавания уроков 5 и 6 настоящей книги лежат только в .local: текст учебника в репозиторий не кладём.</summary>
+    [Fact(Skip = "Нужен .local/ocr-lesson6.json", SkipUnless = nameof(HasRealPages))]
+    public void Real_lesson_pages_are_split_into_exercises()
+    {
+        var o = new System.Text.Json.JsonSerializerOptions();
+        var f = TextbookParser.Parse(System.Text.Json.JsonSerializer.Deserialize<List<OcrPage>>(File.ReadAllText(RealPages!), o)!, PageNumbers.For("8c26c2585f48d0e949e57bfe2affdf3f93bb0094dfefd1c2522267567476df78")).Fragments;
+        string Items(int page, string section) => string.Join(",", f.Where(x => x.PdfPage == page && x.Section == section).Select(x => x.Text[..1]));
+        Assert.Equal("1,2,3,4,5", Items(70, "練習A")); Assert.Equal("5,6,7", Items(72, "練習B")); Assert.Equal("1,2,3", Items(73, "練習C"));
+        Assert.Equal("1,(", Items(74, TextbookParser.Listening)); Assert.Equal("3,4", Items(74, "問題")); Assert.Equal("5,6", Items(75, "問題"));
+        Assert.All(f.Where(x => x.PdfPage == 73), x => Assert.Contains("A:", x.Text));
+    }
+    static string? RealPages => Enumerable.Range(0, 8).Select(i => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, string.Concat(Enumerable.Repeat("../", i)), ".local", "ocr-lesson6.json"))).FirstOrDefault(File.Exists);
+    public static bool HasRealPages => RealPages is not null;
 
     [Theory]
     [InlineData(true, null, "みんなの日本語", "初級Ⅰ 第3版", "本冊")]
@@ -95,6 +139,29 @@ public class TextbookTests : IDisposable
     }
 
     class NoOcr : IPageOcr { public Task<IReadOnlyList<OcrPage>> ReadAsync(string folder, IProgress<int> done, CancellationToken ct) => throw new InvalidOperationException(); }
+
+    class BookOcr : IPageOcr
+    {
+        public int Calls;
+        public Task<IReadOnlyList<OcrPage>> ReadAsync(string folder, IProgress<int> done, CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult<IReadOnlyList<OcrPage>>(Path.GetFileName(folder) == "front" ? [Page(1, "みんなの日本語", "初級Ⅰ 第3版", "本冊")] : [Page(9, "文型", "1.ねこです。", "例文", "1.ねこですか。"), Page(10, "A:はい。"), Page(11, "練習B", "1.れい:いぬ→ねこ")]);
+        }
+    }
+
+    [Fact]
+    public async Task Same_book_imported_again_is_parsed_from_saved_lines_and_keeps_edits()
+    {
+        var b = new PdfDocumentBuilder(); var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+        for (int i = 0; i < 12; i++) b.AddPage(600, 800).AddPng(png, new(new(0, 0), new(600, 800)));
+        var path = Path.Combine(db.Dir, "book.pdf"); await File.WriteAllBytesAsync(path, b.Build(), TestContext.Current.CancellationToken);
+        var ocr = new BookOcr(); var cache = Path.Combine(db.Dir, "textbook"); var importer = new TextbookImporter(store, ocr, kana, TimeProvider.System, cache);
+        Assert.True(await importer.ImportAsync(path, new Progress<string>(), default)); Assert.Equal(2, ocr.Calls); Assert.Single(Directory.GetFiles(cache, "ocr-*.json"));
+        var f = (await store.FragmentsAsync(1, null))[0]; await store.SaveTextAsync(f, "1.いぬです。");
+        Assert.False(await importer.ImportAsync(path, new Progress<string>(), default)); Assert.Equal(2, ocr.Calls);
+        Assert.Equal("1.いぬです。", (await store.FragmentsAsync(1, null))[0].Text); Assert.Equal(4, (await store.FragmentsAsync(null, null)).Count);
+    }
 
     [Fact]
     public async Task Text_layer_is_read_and_unknown_book_is_refused()
