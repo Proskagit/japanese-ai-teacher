@@ -5,8 +5,11 @@
     <AssemblyName>JapaneseAITeacher</AssemblyName>
     <RootNamespace>JapaneseCompanion.Desktop</RootNamespace>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Логотип: исходник Assets/logo.svg, иконки собирает scripts/logo-icons.py. -->
+    <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <AvaloniaResource Include="Assets\icon.ico" />
     <ProjectReference Include="../JapaneseCompanion.Core/JapaneseCompanion.Core.csproj" />
     <ProjectReference Include="../JapaneseCompanion.Infrastructure/JapaneseCompanion.Infrastructure.csproj" />
     <ProjectReference Include="../JapaneseCompanion.Platform.$(JcPlatform)/JapaneseCompanion.Platform.$(JcPlatform).csproj" />

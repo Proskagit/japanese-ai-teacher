@@ -1,5 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:JapaneseCompanion.Desktop.ViewModels" xmlns:c="using:JapaneseCompanion.Core.Conversation" xmlns:s="using:JapaneseCompanion.Core.Speech" xmlns:v="using:JapaneseCompanion.Desktop.Views" xmlns:p="using:JapaneseCompanion.Infrastructure.Persistence"
-        x:Class="JapaneseCompanion.Desktop.Views.MainWindow" x:DataType="vm:MainViewModel" Title="Japanese AI Teacher" Width="1060" Height="780" MinWidth="880" MinHeight="600" WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBrush}">
+        x:Class="JapaneseCompanion.Desktop.Views.MainWindow" x:DataType="vm:MainViewModel" Title="Japanese AI Teacher" Icon="/Assets/icon.ico" Width="1060" Height="780" MinWidth="880" MinHeight="600" WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBrush}">
   <Window.KeyBindings><KeyBinding Gesture="Ctrl+D" Command="{Binding ToggleRecordingCommand}" /><KeyBinding Gesture="Meta+D" Command="{Binding ToggleRecordingCommand}" /></Window.KeyBindings>
   <Grid ColumnDefinitions="230,*">
     <Border Background="{DynamicResource SideBrush}" Padding="14">

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <!-- Логотип Japanese AI Teacher: красное солнце с иероглифом 話 («говорить») и звуковые дуги. Иероглиф нарисован линиями, без шрифта. -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="#FFFFFF" stroke="#E3DED6" stroke-width="3"/>
+  <circle cx="106" cy="128" r="78" fill="#D7263D"/>
+  <g transform="translate(57,83) scale(0.96)" fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 言 -->
+    <path d="M17 6 L25 13"/>
+    <path d="M4 24 H38"/>
+    <path d="M11 36 H31"/>
+    <path d="M11 48 H31"/>
+    <rect x="11" y="60" width="20" height="26"/>
+    <!-- 舌 -->
+    <path d="M90 6 Q74 13 56 15"/>
+    <path d="M48 34 H98"/>
+    <path d="M73 14 V60"/>
+    <rect x="56" y="60" width="34" height="27"/>
+  </g>
+  <g fill="none" stroke="#22304F" stroke-width="12" stroke-linecap="round">
+    <path d="M196 104 a36 36 0 0 1 0 48"/>
+    <path d="M214 86 a60 60 0 0 1 0 84"/>
+  </g>
+</svg>

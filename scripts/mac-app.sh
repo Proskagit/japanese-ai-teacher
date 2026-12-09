@@ -13,6 +13,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>Japanese AI Teacher</string>
   <key>CFBundleIdentifier</key><string>io.github.proskagit.japanese-ai-teacher</string>
   <key>CFBundleExecutable</key><string>JapaneseAITeacher</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>$version</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
@@ -22,6 +23,13 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 plutil -lint "$app/Contents/Info.plist"
+# Иконка из логотипа: набор размеров, из него iconutil собирает .icns.
+set="dist/AppIcon.iconset"; mkdir -p "$set"
+for n in 16 32 128 256 512; do
+  sips -z $n $n src/JapaneseCompanion.Desktop/Assets/logo-1024.png --out "$set/icon_${n}x${n}.png" >/dev/null
+  sips -z $((n * 2)) $((n * 2)) src/JapaneseCompanion.Desktop/Assets/logo-1024.png --out "$set/icon_${n}x${n}@2x.png" >/dev/null
+done
+iconutil -c icns "$set" -o "$app/Contents/Resources/AppIcon.icns"; rm -rf "$set"
 cp scripts/ndlocr-requirements-mac.txt "$app/Contents/Resources/ndlocr-requirements.txt"
 # Подпись без аккаунта Apple: без неё программа для Apple Silicon не запустится.
 codesign --force --deep --sign - "$app"

@@ -4,7 +4,7 @@ using JapaneseCompanion.Desktop;
 using JapaneseCompanion.Infrastructure.Textbook;
 using Microsoft.Extensions.DependencyInjection;
 
-/// <summary>Движки, которые поставил scripts/windows-install.ps1. Запуск после установки: JC_WIN_ENGINES=1. На Mac файл не компилируется.</summary>
+/// <summary>Движки, которые скачала установленная программа («JapaneseAITeacher.exe --setup»). Запуск после установки: JC_WIN_ENGINES=1. На Mac файл не компилируется.</summary>
 public class WindowsInstallTests(ITestOutputHelper output)
 {
     public static bool Installed => Environment.GetEnvironmentVariable("JC_WIN_ENGINES") == "1";

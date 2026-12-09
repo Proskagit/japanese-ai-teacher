@@ -24,7 +24,8 @@ namespace JapaneseCompanion.Desktop;
 
 public class App : Application
 {
-    public const string Model = "gemma4:12b";
+    /// <summary>JC_MODEL — для проверки установки на сервере, где Gemma 12B не помещается.</summary>
+    public static string Model => Environment.GetEnvironmentVariable("JC_MODEL") is { Length: > 0 } m ? m : "gemma4:12b";
     /// <summary>ClientID приложения на oauth.yandex.ru, это не секрет. Пока пусто, раздел Яндекс Диска скрыт.</summary>
     public const string YandexClient = "406a0345c6444605a02d584f0bf02036";
     /// <summary>После закрытия окна запустить программу снова: восстанавливается копия.</summary>

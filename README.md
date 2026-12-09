@@ -1,14 +1,12 @@
+<img src="src/JapaneseCompanion.Desktop/Assets/logo-1024.png" width="96" alt="">
+
 # Japanese AI Teacher
 
 Разговорный тренажёр японского для Windows. Версия для Mac собрана, на живом Mac ещё не проверена: [mac.md](docs/mac.md). Готовы голосовой диалог (фаза 1), память об ошибках, навыках и словах ([фаза 2](docs/phase2.md)), распознанный учебник ([фаза 3](docs/phase3.md)) и ежедневная программа с объяснениями и заданиями ([фаза 4](docs/phase4.md)). Дальше — [план](docs/plan.md).
 
 ## Установка
 
-Windows: одна строка в PowerShell, подробности в [windows.md](docs/windows.md).
-
-```powershell
-irm https://raw.githubusercontent.com/Proskagit/japanese-ai-teacher/main/scripts/windows-install.ps1 | iex
-```
+Windows: установщик `JapaneseAITeacher-Setup-win-x64.exe` со страницы [выпусков](https://github.com/Proskagit/japanese-ai-teacher/releases). Движки программа скачивает сама при первом запуске. Подробности в [windows.md](docs/windows.md).
 
 Mac: [mac.md](docs/mac.md).
 
