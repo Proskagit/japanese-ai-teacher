@@ -37,7 +37,7 @@ public class CourseTests : IDisposable
     [Fact]
     public void Course_is_complete()
     {
-        Assert.Equal(Enumerable.Range(1, 12), Course.Lessons.Select(l => l.Number)); Assert.Equal(43, Course.Points.Count);
+        Assert.Equal(Enumerable.Range(1, 25), Course.Lessons.Select(l => l.Number)); Assert.Equal(43, Course.Points.Count(p => p.Lesson <= 12)); Assert.InRange(Course.Points.Count, 80, 90);
         Assert.All(Course.Lessons, l => Assert.Equal(2, l.Talks.Count));
         Assert.All(Course.Points, p => { Assert.Equal(3, p.Items.Count); Assert.All(new[] { p.Text, p.Watch, p.Instruction, p.Example.Kana, p.Sample.Cue }, Assert.NotEmpty); });
         var japanese = Course.Points.SelectMany(p => p.Items.Append(p.Sample).SelectMany(i => i.Answers).Append(p.Example.Kana)).Concat(Course.Lessons.SelectMany(l => l.Talks).SelectMany(t => new[] { t.Question.Kana, t.Hint.Kana }));
@@ -92,11 +92,12 @@ public class CourseTests : IDisposable
     {
         await new TextbookStore(db.Factory, kana).ReplaceAsync(new() { Title = "a", Path = "a", Hash = "1" }, new([], [.. new[] { "にく", "あいます[ともだちに～]", "[お]さけ", "みず", "パン", "わかりました。", "たまご" }.Select(k => new TextbookWord { Kana = k, Lesson = 6 })]));
         await memory.SaveWordAsync("えき", "станция", false, clock.Now.UtcDateTime); var seen = new List<string>();
-        for (int day = 0; day < 31; day++, clock.Now = clock.Now.AddDays(1))
+        int fresh = Course.Points.Count(p => p.Lesson >= CoursePlan.FirstNewLesson);
+        for (int day = 0; day < fresh + 3; day++, clock.Now = clock.Now.AddDays(1))
         {
             var s = await d.StartAsync(CoursePlan.Daily, "fake"); var steps = CourseRunner.Steps(s);
             Assert.InRange(steps.Count(x => x[0] == 'w'), day == 0 ? 4 : 0, CoursePlan.MaxWords); if (day == 0) Assert.Equal("Новое слово: станция", s.Turns[0].Task!.Split('\n')[0]);
-            if (day < 28) seen.Add(steps.Single(x => x[0] == 'n')); else Assert.Equal(2, steps.Count(x => x[0] == 'i'));
+            if (day < fresh) seen.Add(steps.Single(x => x[0] == 'n')); else Assert.Equal(2, steps.Count(x => x[0] == 'i'));
             await Finish(s);
         }
         Assert.Equal(Course.Points.Where(p => p.Lesson >= 6).Select(p => $"n:{p.Id}"), seen); Assert.Empty(ai.Requests);

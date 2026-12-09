@@ -15,7 +15,7 @@ public record CoursePoint(string Id, int Lesson, string Title, string Text, stri
 public record CourseTalk(Phrase Question, Phrase Hint);
 public record CourseLesson(int Number, string Title, string Goal, IReadOnlyList<CoursePoint> Points, IReadOnlyList<CourseTalk> Talks);
 
-/// <summary>Объяснения и задания уроков 1–12. Написаны для приложения и лежат в course.txt: так AI не выдумывает грамматику, а задания открываются сразу.</summary>
+/// <summary>Объяснения и задания уроков 1–25. Написаны для приложения и лежат в course.txt: так AI не выдумывает грамматику, а задания открываются сразу.</summary>
 public static class Course
 {
     public static readonly IReadOnlyList<CourseLesson> Lessons = Load();
@@ -39,7 +39,7 @@ public static class Course
                 case "!": point = point! with { Text = p[0] }; break;
                 case "?": point = point! with { Watch = p[0] }; break;
                 case "=": point = point! with { Example = Say(p[0], p[1]) }; break;
-                case ">" or ">x": point = point! with { Instruction = p[0], Sample = new(p[1], [p[2]], p.ElementAtOrDefault(3) ?? ""), IsFix = line[1] == 'x' }; break;
+                case ">" or ">x": point = point! with { Instruction = p[0], Sample = new(p[1], p[2].Split(" / "), p.ElementAtOrDefault(3) ?? ""), IsFix = line[1] == 'x' }; break;
                 case "-": items.Add(new(p[0], p[1].Split(" / "), p.ElementAtOrDefault(2) ?? "")); break;
                 case "~": Close(); talks.Add(new(Say(p[0], p[1]), Say(p[2], p[3]))); break;
                 default: throw new FormatException(line);
