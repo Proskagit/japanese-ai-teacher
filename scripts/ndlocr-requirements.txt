@@ -1,4 +1,4 @@
-# Распознаватель страниц учебника NDLOCR-Lite и его зависимости для Windows, Python 3.12. Ставит scripts/windows-install.ps1. Для Mac: ndlocr-requirements-mac.txt.
+# Распознаватель страниц учебника NDLOCR-Lite и его зависимости, проверено на Windows с Python 3.12. Ставит scripts/windows-install.ps1.
 anyio==4.16.0
 certifi==2026.11.20
 cffi==2.1.1
