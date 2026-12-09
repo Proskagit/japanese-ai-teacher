@@ -36,6 +36,8 @@ public class RomajiTests
     [InlineData("watashi wa nihongo o benkyou shimasu", "わたしはにほんごをべんきょうします")]
     [InlineData("doko e ikimasu ka?", "どこへいきますか？")]
     [InlineData("kyou wa", "きょうは")]
+    [InlineData("konbanwa gen desu. чем вы занимались сегодня", "こんばんはげんです。 чем вы занимались сегодня")]
+    [InlineData("sumimasen аптека wa doko desu ka", "すみません аптека はどこですか")]
     [InlineData("kore wa hon dewa arimasen", "これはほんではありません")]
     [InlineData("gakusei dewaarimasen", "がくせいではありません")]
     [InlineData("ocha o kudasai", "おちゃをください")]

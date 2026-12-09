@@ -31,6 +31,7 @@ class FakeTeacher : IAiProvider
         : Task.FromResult(new AiResponse(r.Name switch
         {
             "route" => """{"next":"seat"}""",
+            "part" => """{"word":"なんめいさまですか","ru":"сколько вас?"}""",
             "help" => """{"kind":"word","phraseJa":"すみません、薬屋はどこですか。","phraseKana":"すみません、くすりやは どこですか。","phraseRu":"Извините, где аптека?","words":[{"kana":"くすりや","ru":"аптека"}],"explanationRu":"Аптека - くすりや.","replyJa":"","replyKana":"","replyRu":"","hintKana":"","hintRu":""}""",
             "open" => """{"replyJa":"いらっしゃいませ。今日はどうしますか。","replyKana":"いらっしゃいませ。きょうは どう しますか。","replyRu":"Добро пожаловать. Что будем делать сегодня?","hintKana":"みじかく おねがいします。","hintRu":"Покороче, пожалуйста."}""",
             "dialogue" => """{"verdict":"correct","recommended":"","explanationRu":"","replyJa":"はい、わかりました。","replyKana":"はい、わかりました。","replyRu":"Хорошо.","hintKana":"","hintRu":"","finished":false}""",
@@ -139,6 +140,21 @@ public class UiTests : IDisposable
         for (int i = 0; i < 2; i++) { w.MouseDown(p, MouseButton.Left); w.MouseUp(p, MouseButton.Left); }
         await Until(() => vm.WordRu is not null && vm.WordRu != "Перевожу…");
         Assert.Equal("です", block.SelectedText); Assert.Contains("связка", vm.WordRu); Assert.True(w.FindControl<Avalonia.Controls.Primitives.Popup>("WordPopup")!.IsOpen); Shot(w, "word");
+    }
+
+    [AvaloniaFact]
+    public async Task Selected_part_is_translated_by_right_click()
+    {
+        var (w, vm) = Open(); await Cafe(vm); Dispatcher.UIThread.RunJobs();
+        var block = w.GetVisualDescendants().OfType<SelectableTextBlock>().First(b => b.Text == vm.Turns[0].Kana && b.IsEffectivelyVisible);
+        int at = block.Text!.IndexOf("なんめい"); block.SelectionStart = at; block.SelectionEnd = block.Text.IndexOf("。", at);
+        var p = block.TranslatePoint(block.TextLayout.HitTestTextPosition(at + 2).Center, w)!.Value; w.MouseDown(p, MouseButton.Right); w.MouseUp(p, MouseButton.Right);
+        await Until(() => vm.WordRu is not null && vm.WordRu != "Перевожу…");
+        Assert.Equal("part", teacher.Requests.Last().Name); Assert.Equal("сколько вас?", vm.WordRu); Assert.Equal("なんめいさまですか", vm.WordText); Assert.True(w.FindControl<Avalonia.Controls.Primitives.Popup>("WordPopup")!.IsOpen); Shot(w, "part");
+        // Одно слово из словарика переводится без AI.
+        w.FindControl<Avalonia.Controls.Primitives.Popup>("WordPopup")!.IsOpen = false; int asked = teacher.Requests.Count; block.SelectionStart = 0; block.SelectionEnd = block.Text.IndexOf("。");
+        var q = block.TranslatePoint(block.TextLayout.HitTestTextPosition(2).Center, w)!.Value; w.MouseDown(q, MouseButton.Right); w.MouseUp(q, MouseButton.Right);
+        await Until(() => vm.WordText != "なんめいさまですか" && vm.WordRu != "Перевожу…"); Assert.Equal("いらっしゃいませ", vm.WordText); Assert.False(vm.WordFromAi); Assert.Equal(asked, teacher.Requests.Count);
     }
 
     [AvaloniaFact]

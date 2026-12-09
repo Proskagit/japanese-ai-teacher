@@ -95,5 +95,11 @@ public static class RomajiConverter
         return string.Join(' ', words);
     }
 
-    static string Join(string text) => text.Any(KanaText.IsKana) ? text.Replace(" ", "").Replace("　", "") : text.Trim();
+    /// <summary>В японском пробелы не нужны. Рядом с русскими словами (ученик не знал японского) пробел остаётся.</summary>
+    static string Join(string text)
+    {
+        text = text.Trim(); if (!text.Any(KanaText.IsKana)) return text;
+        return System.Text.RegularExpressions.Regex.Replace(text, "[ 　]+", m => Cyrillic(text, m.Index - 1) || Cyrillic(text, m.Index + m.Length) ? " " : "");
+    }
+    static bool Cyrillic(string s, int i) => i >= 0 && i < s.Length && s[i] is >= 'А' and <= 'я' or 'ё' or 'Ё';
 }

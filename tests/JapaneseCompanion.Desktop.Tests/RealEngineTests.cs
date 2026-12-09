@@ -87,6 +87,12 @@ public class RealEngineTests(ITestOutputHelper output)
                 var w = Glossary.Find(text, text.IndexOf(part))!; var t = Stopwatch.StartNew(); var m = await words.TranslateAsync(text, w, default);
                 output.WriteLine($"{text} [{w.Text}] {m.Word} = {m.Ru} ({(m.FromAi ? "AI" : "словарик")}, {t.ElapsedMilliseconds} мс)"); Assert.NotEmpty(m.Ru);
             }
+            // Выделенный кусок фразы, правая кнопка.
+            foreach (var (text, part) in new[] { ("とても いいですが、 もっと よければ いいです。", "もっと よければ"), ("きょうは なにを しましたか。", "なにを しましたか"), ("しんかんせんで おおさかへ いきます。", "おおさかへ いきます") })
+            {
+                var t = Stopwatch.StartNew(); var m = await words.TranslatePartAsync(text, part, default);
+                output.WriteLine($"{text} [{part}] = {m.Ru} ({t.ElapsedMilliseconds} мс)"); Assert.NotEmpty(m.Ru); Assert.DoesNotContain(m.Ru, c => KanaText.IsKana(c));
+            }
         }
         SqliteConnection.ClearAllPools(); Directory.Delete(dir, true);
     }

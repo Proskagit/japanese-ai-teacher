@@ -301,18 +301,22 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     [ObservableProperty] public partial string? WordRu { get; set; }
     [ObservableProperty] public partial bool WordFromAi { get; set; }
 
-    public async Task TranslateWordAsync(string sentence, FoundWord word)
+    public Task TranslateWordAsync(string sentence, FoundWord word) => TranslateAsync(word.Text, ct => words.TranslateAsync(sentence, word, ct));
+    /// <summary>Выделенный кусок, правая кнопка.</summary>
+    public Task TranslatePartAsync(string sentence, string part) => TranslateAsync(part.Trim(), ct => words.TranslatePartAsync(sentence, part, ct));
+
+    async Task TranslateAsync(string text, Func<CancellationToken, Task<WordMeaning>> translate)
     {
         translating?.Cancel(); using var cts = translating = new();
-        WordText = word.Text; WordRu = "Перевожу…"; WordFromAi = false;
+        WordText = text; WordRu = "Перевожу…"; WordFromAi = false;
         try
         {
-            var m = await words.TranslateAsync(sentence, word, cts.Token);
+            var m = await translate(cts.Token);
             if (translating == cts) (WordText, WordRu, WordFromAi) = (m.Word, m.Ru, m.FromAi);
             await memory.RememberAsync(m);
         }
         catch (OperationCanceledException) { }
-        catch (AiException e) { log.LogWarning(e, "Перевод слова"); if (translating == cts) WordRu = "Этого слова нет в словарике, а локальная модель не ответила."; }
+        catch (AiException e) { log.LogWarning(e, "Перевод слова"); if (translating == cts) WordRu = "В словарике этого нет, а локальная модель не ответила."; }
         finally { if (translating == cts) translating = null; }
     }
 

@@ -49,6 +49,9 @@ public partial class MainWindow : Window
             if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path) Model?.Settings.Backup.SetFolderCommand.Execute(path);
         };
         Scroll.AddHandler(DoubleTappedEvent, ShowWord, RoutingStrategies.Bubble, true);
+        Scroll.AddHandler(PointerPressedEvent, TranslateSelection, RoutingStrategies.Tunnel, true);
+        // Вместо меню «Копировать» показываем перевод.
+        Scroll.AddHandler(ContextRequestedEvent, (_, e) => { if (translated) { translated = false; e.Handled = true; } }, RoutingStrategies.Tunnel, true);
         // Открытая подсказка не должна прятаться за нижним краем.
         Scroll.AddHandler(Button.ClickEvent, (_, e) =>
         {
@@ -85,6 +88,18 @@ public partial class MainWindow : Window
             WordPopup.IsOpen = false; WordPopup.PlacementTarget = block; WordPopup.PlacementRect = block.TextLayout.HitTestTextRange(word.Start, word.Length).FirstOrDefault(); WordPopup.IsOpen = true;
             _ = m.TranslateWordAsync(text, word);
         });
+    }
+
+    bool translated;
+    /// <summary>Правая кнопка по выделенному японскому тексту — перевод выделенного.</summary>
+    void TranslateSelection(object? sender, PointerPressedEventArgs e)
+    {
+        if (Model is not { } m || !e.GetCurrentPoint(this).Properties.IsRightButtonPressed || (e.Source as Visual)?.FindAncestorOfType<SelectableTextBlock>(true) is not { } block) return;
+        string text = (block.Inlines is { Count: > 0 } parts ? parts.Text : block.Text) ?? ""; int from = Math.Min(block.SelectionStart, block.SelectionEnd), to = Math.Max(block.SelectionStart, block.SelectionEnd);
+        if (to <= from || to > text.Length || !text[from..to].Any(c => KanaText.IsKana(c) || c is >= '一' and <= '龯')) return;
+        e.Handled = translated = true;
+        WordPopup.IsOpen = false; WordPopup.PlacementTarget = block; WordPopup.PlacementRect = block.TextLayout.HitTestTextRange(from, to - from).FirstOrDefault(); WordPopup.IsOpen = true;
+        _ = m.TranslatePartAsync(text, text[from..to]);
     }
 
     void ConvertInput()

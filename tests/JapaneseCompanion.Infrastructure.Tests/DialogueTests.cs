@@ -58,6 +58,9 @@ public class DialogueTests : IDisposable
         CustomScenes.Set([]);
     }
 
+    [Theory] [InlineData("とても いいです が、 もっと よければ いいです。", "とても いいですが、 もっと よければ いいです。")] [InlineData("わたし は イワン です か", "わたしは イワン ですか")] [InlineData("はなしを しましょう", "はなしを しましょう")]
+    public void Spaces_before_particles_are_removed(string kana, string tidy) => Assert.Equal(tidy, DialogueService.Tidy(kana));
+
     [Theory] [InlineData("phrase", "")] [InlineData("word", "аптека")]
     public async Task Help_without_japanese_is_refused(string kind, string kana)
     {

@@ -181,7 +181,7 @@ public class DialogueService(IDialogueStore store, IEnumerable<IAiProvider> prov
         ct.ThrowIfCancellationRequested();
         bool steer = free && h.Kind == "steer" && h.ReplyJa.Length > 0 && h.ReplyKana.Length > 0;
         if (!steer && (h.PhraseKana.Trim().Length == 0 || HasRussian(h.PhraseKana))) throw new AiException(AiError.BadResponse, "AI не дал японский вариант. Нажмите «Повторить».");
-        var phrase = steer ? null : h.PhraseJa.Trim().Length > 0 ? Reading(h.PhraseJa, h.PhraseKana) : h.PhraseKana.Trim();
+        var phrase = steer ? null : Tidy(h.PhraseJa.Trim().Length > 0 ? Reading(h.PhraseJa, h.PhraseKana) : h.PhraseKana.Trim());
         var reply = steer
             ? new Turn { SessionId = session.Id, Role = TurnRole.Partner, Ja = Plain(h.ReplyJa), Kana = Reading(h.ReplyJa, h.ReplyKana), Ru = h.ReplyRu, HintKana = Empty(h.HintKana), HintRu = Empty(h.HintRu), CreatedAt = Now }
             : new Turn { SessionId = session.Id, Role = TurnRole.Partner, Ja = asked?.Ja ?? "", Kana = asked?.Kana ?? "", Ru = asked?.Ru, Task = asked?.Task, Source = asked?.Source, SourcePage = asked?.SourcePage, Step = asked?.Step, Note = asked?.Note,
@@ -195,6 +195,9 @@ public class DialogueService(IDialogueStore store, IEnumerable<IAiProvider> prov
                 await memory.RememberAsync(new(w.Kana.Trim(), w.Ru.Trim(), true, w.Kana.Trim(), w.Ru.Trim(), true));
         return reply;
     }
+
+    /// <summary>Модель иногда отделяет пробелом частицу или союз: いいです が、 → いいですが、</summary>
+    public static string Tidy(string kana) => Regex.Replace(kana.Trim(), "[ 　]+(?=(?:が|けど|けれど|ね|よ|か|は|を|に|へ|で|と|も|の|から|まで|より)(?:[ 　、。？！?!]|$))", "");
 
     /// <summary>Оценка реплики, в которой ученик попросил помощи. На прогресс не влияет.</summary>
     public const string HelpVerdict = "help";
