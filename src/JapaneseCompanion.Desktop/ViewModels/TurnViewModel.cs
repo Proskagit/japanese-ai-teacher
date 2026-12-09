@@ -18,7 +18,11 @@ public partial class TurnViewModel(Turn turn, MainViewModel owner, bool live) : 
     public bool HasJapanese => turn.Kana.Length > 0;
     public string? TaskTitle => turn.Task is { } t ? Readable(t.Split('\n', 2)[0]) : null;
     /// <summary>У заданий курса здесь был бы только пример, его показывает отдельный блок.</summary>
-    public string? TaskText => point is null && turn.Task?.Split('\n', 2) is [_, var rest] ? Readable(string.Join('\n', rest.Split('\n').Where(l => owner.ShowRu || !l.StartsWith(LessonPractice.Translation)))) : null;
+    public string? TaskText => point is null && turn.Task?.Split('\n', 2) is [_, var rest] ? Readable(owner.ShowRu ? rest : WithoutTranslation(rest)) : null;
+
+    /// <summary>Без перевода: строки «Перевод AI» и перевод примеров в обзоре урока («   かな — перевод»).</summary>
+    public static string WithoutTranslation(string text) => string.Join('\n', text.Split('\n').Where(l => !l.StartsWith(LessonPractice.Translation)).Select(l => ExampleLine().Replace(l, "$1")));
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(   [^а-яА-ЯёЁ]+?) — .*$")] private static partial System.Text.RegularExpressions.Regex ExampleLine();
     string Readable(string s) => owner.ShowRomaji ? PhraseDiff.WithRomaji(s) : s;
 
     readonly CoursePoint? point = turn.Role == TurnRole.Partner && turn.Step?[0] == 'x' ? Course.Point(CoursePlan.PointId(turn.Step)) : null;
