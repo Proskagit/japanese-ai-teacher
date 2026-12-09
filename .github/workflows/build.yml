@@ -143,4 +143,6 @@ jobs:
           ```'
           fi
           printf '%s\n\n%s\n\n%s\n\n%s\n' "Проверочная сборка: установка с нуля проверена на сервере GitHub." "Установка и обновление одной строкой:" "$how" "Подробности: [docs/$doc]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/docs/$doc). Учебника и чьих-либо данных в сборке нет." > notes.md
-          gh release create "$TAG" "$file" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "$title" --notes-file notes.md
+          # Выпуск мог создать владелец на сайте вместе с тегом: тогда только прикладываем программу.
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then gh release upload "$TAG" "$file" -R "$GITHUB_REPOSITORY" --clobber
+          else gh release create "$TAG" "$file" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "$title" --notes-file notes.md; fi
