@@ -39,7 +39,8 @@ public partial class SettingsViewModel : ObservableObject
     public async Task LoadVoicesAsync()
     {
         var voices = await tts.GetVoicesAsync(default); int wanted = settings.Voice;
-        Voices.Clear(); Voices.Add(Rotation); foreach (var v in voices.OrderBy(v => v.Gender is null).ThenBy(v => v.Gender).ThenBy(v => v.Title)) Voices.Add(v);
+        // Сначала снимаем выбор: иначе при повторной загрузке тот же голос не выделится заново.
+        Voice = null; Voices.Clear(); Voices.Add(Rotation); foreach (var v in voices.OrderBy(v => v.Gender is null).ThenBy(v => v.Gender).ThenBy(v => v.Title)) Voices.Add(v);
         Voice = Voices.FirstOrDefault(v => v.Id == wanted) ?? Rotation;
     }
 

@@ -47,7 +47,8 @@ class FakeSound : ITextToSpeech, IAudioPlayer, IAudioRecorder, ISpeechToText, IE
     public void Start(string? microphone) { }
     public Task<AudioClip> StopAsync() => Task.FromResult(Clip);
     public Task<string> TranscribeAsync(AudioClip audio, CancellationToken ct) => Task.FromResult("一人です");
-    public Task StartAsync(Action<string, EngineState> report, CancellationToken ct) { report("Озвучка", EngineState.Ready); return Task.CompletedTask; }
+    public Func<Action<string, EngineState>, Task>? Before;
+    public Task StartAsync(Action<string, EngineState> report, CancellationToken ct) { if (Before is { } b) { Before = null; return b(report); } report("Озвучка", EngineState.Ready); return Task.CompletedTask; }
 }
 class NoSecrets : ISecretStore { public string? Load(string name) => null; public void Save(string name, string value) { } public void Delete(string name) { } }
 
@@ -252,6 +253,15 @@ public class UiTests : IDisposable
         await Until(() => t.Message?.Contains("импортируйте его снова") == true);
         t.EditText = "とりです"; t.SaveTextCommand.Execute(null); await Until(() => t.Selected == t.Items[1]); Assert.Equal(FragmentStatus.Checked, t.Items[0].Fragment.Status);
         t.Query = "とり"; await Until(() => t.Items.Count == 1); t.Query = "ひこうき"; await Until(() => t.Items.Count == 0); Assert.Equal("В учебнике не найдено.", t.Message);
+    }
+
+    [AvaloniaFact]
+    public async Task Voices_appear_before_slow_engines_and_after_restart()
+    {
+        var gate = new TaskCompletionSource(); sound.Before = r => { r("Озвучка", EngineState.Ready); return gate.Task; };
+        var (w, vm) = Open(); await Until(() => vm.Settings.Voice is not null); Assert.Equal(PartnerVoices.Rotate, vm.Settings.Voice!.Id); gate.SetResult();
+        vm.StartEnginesCommand.Execute(null); await Until(() => !vm.StartEnginesCommand.IsRunning); vm.ToggleSettingsCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+        var box = w.GetVisualDescendants().OfType<ComboBox>().First(c => c.ItemsSource == vm.Settings.Voices); Assert.Same(vm.Settings.Voice, box.SelectedItem); Assert.Equal(PartnerVoices.Rotate, ((Voice)box.SelectedItem!).Id);
     }
 
     [AvaloniaFact]

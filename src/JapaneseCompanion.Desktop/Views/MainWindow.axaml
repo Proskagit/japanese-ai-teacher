@@ -206,7 +206,7 @@
             <ComboBox ItemsSource="{Binding Microphones}" SelectedItem="{Binding Microphone}" MinWidth="360" />
             <TextBlock Text="Голос собеседника" FontWeight="SemiBold" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <ComboBox ItemsSource="{Binding Voices}" SelectedItem="{Binding Voice}" MinWidth="360" MaxDropDownHeight="420"><ComboBox.ItemTemplate><DataTemplate x:DataType="s:Voice"><TextBlock Text="{Binding Title}" FontFamily="{DynamicResource JapaneseFont}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+              <ComboBox ItemsSource="{Binding Voices}" SelectedItem="{Binding Voice}" PlaceholderText="Голоса загружаются…" MinWidth="360" MaxDropDownHeight="420"><ComboBox.ItemTemplate><DataTemplate x:DataType="s:Voice"><TextBlock Text="{Binding Title}" FontFamily="{DynamicResource JapaneseFont}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
               <Button Content="Прослушать" IsEnabled="{Binding Voice, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).PreviewVoiceCommand}" />
             </StackPanel>
             <TextBlock Text="{Binding VoiceMessage}" TextWrapping="Wrap" IsVisible="{Binding VoiceMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />

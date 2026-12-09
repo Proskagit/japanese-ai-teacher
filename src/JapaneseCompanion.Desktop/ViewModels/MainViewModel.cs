@@ -99,10 +99,21 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
         var ui = SynchronizationContext.Current;
         void Report(string name, EngineState state)
         {
-            void Apply() { var e = Engines.FirstOrDefault(x => x.Name == name); if (e is null) Engines.Add(e = new(name)); e.State = state; }
+            void Apply()
+            {
+                var e = Engines.FirstOrDefault(x => x.Name == name); if (e is null) Engines.Add(e = new(name)); e.State = state;
+                // Голоса нужны раньше, чем запустится модель: она грузится дольше.
+                if (name == "Озвучка" && state == EngineState.Ready) voices = LoadVoicesAsync();
+            }
             if (ui is null || SynchronizationContext.Current == ui) Apply(); else ui.Post(_ => Apply(), null);
         }
         await engines.StartAsync(Report, default);
+        await (voices ?? LoadVoicesAsync());
+    }
+
+    Task? voices;
+    async Task LoadVoicesAsync()
+    {
         try { await settingsView.LoadVoicesAsync(); OnPropertyChanged(nameof(Credit)); } catch (SpeechException e) { log.LogWarning(e, "Список голосов"); Message = e.Message; }
     }
 
