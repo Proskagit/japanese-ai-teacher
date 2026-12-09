@@ -6,6 +6,7 @@ using JapaneseCompanion.Core.Conversation;
 using JapaneseCompanion.Core.Learning;
 using JapaneseCompanion.Core.Textbook;
 using JapaneseCompanion.Core.Speech;
+using JapaneseCompanion.Desktop.Setup;
 using JapaneseCompanion.Desktop.ViewModels;
 using JapaneseCompanion.Desktop.Views;
 using JapaneseCompanion.Infrastructure.Ai;
@@ -68,7 +69,7 @@ public class App : Application
             .AddSingleton<ITextToSpeech>(s => new VoicevoxSpeech(s.GetRequiredService<LocalHttp>().Voicevox))
             .AddSingleton<IKanaReader, KanaReader>()
             .AddSingleton<ITextbookStore, TextbookStore>().AddSingleton<IPageOcr>(new NdlOcr(Path.Combine(paths.Engines, "ndlocr"))).AddSingleton<TextbookImporter>().AddSingleton<TextbookViewModel>()
-            .AddSingleton<IReviewStore, ReviewStore>().AddSingleton<ICustomSceneStore, CustomSceneStore>().AddSingleton<CourseRunner>().AddSingleton<VoiceInput>().AddSingleton<WordLookup>().AddSingleton<DialogueService>().AddSingleton<IEngines, LocalEngines>()
+            .AddSingleton<IReviewStore, ReviewStore>().AddSingleton<ICustomSceneStore, CustomSceneStore>().AddSingleton<CourseRunner>().AddSingleton<VoiceInput>().AddSingleton<WordLookup>().AddSingleton<DialogueService>().AddSingleton<LocalEngines>().AddSingleton<IEngines>(s => s.GetRequiredService<LocalEngines>()).AddSingleton(s => EngineSetup.Create(paths, Model, s.GetRequiredService<LocalEngines>().StartOllamaAsync)).AddSingleton<SetupViewModel>()
             .AddSingleton<ProgressBackup>().AddSingleton<BackupViewModel>().AddSingleton<ProgressSync>().AddSingleton(s => new YandexDisk(new HttpClient { Timeout = TimeSpan.FromSeconds(100) }, s.GetRequiredService<ISecretStore>(), s.GetRequiredService<ProgressSync>(), YandexClient)).AddSingleton<SyncViewModel>().AddSingleton<SettingsViewModel>().AddSingleton<MainViewModel>()
             .BuildServiceProvider();
     }

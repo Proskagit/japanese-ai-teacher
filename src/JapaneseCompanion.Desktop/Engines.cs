@@ -51,11 +51,14 @@ public class LocalEngines(AppPaths paths, EngineHost host, LocalHttp http, Ollam
         return Task.WhenAll(
             Run("Распознавание", asr.WarmUpAsync),
             Run("Озвучка", () => host.EnsureAsync(http.Voicevox, "version", Path.Combine(paths.Engines, "voicevox", "run" + Exe), $"--host 127.0.0.1 --port {http.Voicevox.BaseAddress!.Port}", new Dictionary<string, string>(), TimeSpan.FromSeconds(90), ct)),
-            Run("Преподаватель", async () =>
-            {
-                var env = new Dictionary<string, string> { ["OLLAMA_HOST"] = http.Ollama.BaseAddress!.Authority, ["OLLAMA_MODELS"] = Path.Combine(paths.Engines, "models", "ollama") };
-                await host.EnsureAsync(http.Ollama, "api/version", Path.Combine(paths.Engines, "ollama", "ollama" + Exe), "serve", env, TimeSpan.FromSeconds(60), ct);
-                await ollama.WarmUpAsync(ct);
-            }));
+            Run("Преподаватель", async () => { await StartOllamaAsync(ct); await ollama.WarmUpAsync(ct); }));
+    }
+
+    /// <summary>Запускает Ollama со своей папкой моделей. Нужна и для работы, и для загрузки модели при подготовке.</summary>
+    public async Task<Uri> StartOllamaAsync(CancellationToken ct)
+    {
+        var env = new Dictionary<string, string> { ["OLLAMA_HOST"] = http.Ollama.BaseAddress!.Authority, ["OLLAMA_MODELS"] = Path.Combine(paths.Engines, "models", "ollama") };
+        await host.EnsureAsync(http.Ollama, "api/version", Path.Combine(paths.Engines, "ollama", "ollama" + Exe), "serve", env, TimeSpan.FromSeconds(60), ct);
+        return http.Ollama.BaseAddress;
     }
 }

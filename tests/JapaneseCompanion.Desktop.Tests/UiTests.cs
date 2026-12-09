@@ -64,13 +64,13 @@ public class UiTests : IDisposable
         for (int i = 0; ; i++) try { SqliteConnection.ClearAllPools(); Directory.Delete(dir, true); return; } catch (IOException) when (i < 50) { Thread.Sleep(100); }
     }
 
-    (MainWindow, MainViewModel) Open()
+    (MainWindow, MainViewModel) Open(SetupViewModel? setup = null)
     {
         var db = new AppDbFactory(Path.Combine(dir, "companion.db")); db.Initialize();
         var kana = new KanaReader(); var store = new DialogueStore(db); var settings = new AppSettings(new(db)); var books = new TextbookStore(db, kana);
         var course = new CourseRunner(new MemoryStore(db), new ReviewStore(db), kana, TimeProvider.System, books); var dialogue = new DialogueService(store, [teacher], kana, TimeProvider.System, null, books, course); var textbook = new TextbookViewModel(books, new(books, new JapaneseCompanion.Infrastructure.Textbook.NdlOcr(""), kana, TimeProvider.System), NullLogger<TextbookViewModel>.Instance);
         var view = new SettingsViewModel(settings, dialogue, sound, new ChatGptProvider(new(), new NoSecrets()), sound, new(new(db), settings, NullLogger<BackupViewModel>.Instance), new(new(new(), new NoSecrets(), new(db), "test"), NullLogger<SyncViewModel>.Instance), NullLogger<SettingsViewModel>.Instance);
-        var vm = new MainViewModel(dialogue, store, new VoiceInput(sound, kana), sound, sound, sound, settings, view, sound, new([teacher]), new LearningMemory(new MemoryStore(db), kana, TimeProvider.System), textbook, course, new CustomSceneStore(db, TimeProvider.System), NullLogger<MainViewModel>.Instance);
+        var vm = new MainViewModel(dialogue, store, new VoiceInput(sound, kana), sound, sound, sound, settings, view, sound, new([teacher]), new LearningMemory(new MemoryStore(db), kana, TimeProvider.System), textbook, course, new CustomSceneStore(db, TimeProvider.System), NullLogger<MainViewModel>.Instance, setup);
         var w = new MainWindow { DataContext = vm }; w.Show();
         return (w, vm);
     }
@@ -81,6 +81,18 @@ public class UiTests : IDisposable
 #pragma warning disable CS0618
     static void Shot(Window w, string name) { var d = Environment.GetEnvironmentVariable("JC_SHOTS"); if (d is not null) { Dispatcher.UIThread.RunJobs(); w.CaptureRenderedFrame()!.Save(Path.Combine(d, name + ".png")); } }
     static async Task Cafe(MainViewModel vm) { vm.StartSceneCommand.Execute(Scenes.Cafe); await Until(() => vm.Turns.Count == 1 && !vm.StartSceneCommand.IsRunning); }
+
+    [AvaloniaFact]
+    public async Task Setup_screen_covers_window_until_engines_are_ready()
+    {
+        var parts = new[] { new FakePart("Распознавание речи", 360L << 20), new FakePart("Озвучка VOICEVOX", 2L << 30), new FakePart("Ollama", 1700L << 20), new FakePart("Преподаватель: модель gemma4:12b", 7500L << 20) };
+        var setup = new SetupViewModel(new(dir, parts, new(new())), NullLogger<SetupViewModel>.Instance);
+        var (w, vm) = Open(setup); var init = vm.InitializeAsync();
+        await Until(() => setup.IsVisible); Assert.True(w.FindControl<StackPanel>("SetupPanel")!.IsEffectivelyVisible); Assert.Empty(vm.Engines);
+        Shot(w, "setup");
+        await setup.StartCommand.ExecuteAsync(null); await init;
+        Assert.False(w.FindControl<StackPanel>("SetupPanel")!.IsEffectivelyVisible); Assert.NotEmpty(vm.Engines);
+    }
 
     [AvaloniaFact]
     public async Task Romaji_is_converted_and_enter_sends()

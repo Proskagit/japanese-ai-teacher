@@ -381,5 +381,33 @@
         </Grid>
       </Border>
     </Grid>
+    <Border Grid.ColumnSpan="2" IsVisible="{Binding Setup.IsVisible, FallbackValue=False}" Background="{DynamicResource PageBrush}" Padding="40,32">
+      <ScrollViewer DataContext="{Binding Setup}" x:DataType="vm:SetupViewModel">
+        <StackPanel x:Name="SetupPanel" Spacing="14" MaxWidth="640" HorizontalAlignment="Left">
+          <TextBlock Text="Подготовка" FontSize="26" FontWeight="SemiBold" />
+          <TextBlock TextWrapping="Wrap" Text="Программа работает на этом компьютере: распознаёт речь, озвучивает и ведёт урок без интернета. Для этого ей нужны движки. Они скачиваются один раз." />
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Если загрузка оборвётся, нажмите «Повторить» или откройте программу снова: скачанное не пропадёт. Озвучка VOICEVOX используется на условиях voicevox.hiroshiba.jp/term." />
+          <ItemsControl ItemsSource="{Binding Parts}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SetupPartViewModel">
+                <StackPanel Spacing="4" Margin="0,6">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Text}" />
+                  </Grid>
+                  <ProgressBar IsVisible="{Binding IsActive}" IsIndeterminate="{Binding IsIndeterminate}" Value="{Binding Percent}" Maximum="100" Height="6" MinHeight="6" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Background="{DynamicResource NoticeBrush}" CornerRadius="8" Padding="12,8"><TextBlock Text="{Binding Error}" TextWrapping="Wrap" /></Border>
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button x:Name="SetupStart" Classes="accent" Content="{Binding StartText}" Command="{Binding StartCommand}" Padding="16,10" />
+            <TextBlock Classes="muted" VerticalAlignment="Center" IsVisible="{Binding IsRunning}" Text="Можно свернуть окно, загрузка продолжится." />
+          </StackPanel>
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Folder, StringFormat='Папка движков: {0}'}" />
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
   </Grid>
 </Window>

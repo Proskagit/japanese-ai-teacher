@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace JapaneseCompanion.Desktop.ViewModels;
 
 public partial class MainViewModel(DialogueService dialogue, IDialogueStore store, VoiceInput voice, IAudioRecorder recorder, ITextToSpeech tts, IAudioPlayer player,
-    AppSettings settings, SettingsViewModel settingsView, IEngines engines, WordLookup words, LearningMemory memory, TextbookViewModel textbook, CourseRunner course, ICustomSceneStore customScenes, ILogger<MainViewModel> log) : ObservableObject
+    AppSettings settings, SettingsViewModel settingsView, IEngines engines, WordLookup words, LearningMemory memory, TextbookViewModel textbook, CourseRunner course, ICustomSceneStore customScenes, ILogger<MainViewModel> log, SetupViewModel? setup = null) : ObservableObject
 {
     static readonly TimeSpan MaxRecording = TimeSpan.FromSeconds(30);
     public const int MaxInput = 200;
@@ -23,6 +23,8 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
 
     public SettingsViewModel Settings => settingsView;
     public TextbookViewModel Textbook => textbook;
+    /// <summary>Экран «Подготовка». В тестах его нет: движки там поддельные.</summary>
+    public SetupViewModel? Setup => setup;
     /// <summary>Готовые сцены, затем свои.</summary>
     public ObservableCollection<Scene> SceneList { get; } = [.. Scenes.All];
     public ObservableCollection<TurnViewModel> Turns { get; } = [];
@@ -83,6 +85,7 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
         if (settingsView.Backup.Notice is { } notice) Message = notice + (Message is null ? "" : "\n" + Message);
         settingsView.Sync.Received += async () => { await LoadScenesAsync(); await LoadHistoryAsync(); if (Progress is not null) Progress = await ProgressAsync(); };
         _ = CopyProgressAsync();
+        if (setup is not null) await setup.WaitAsync();
         await StartEnginesAsync();
     }
 
