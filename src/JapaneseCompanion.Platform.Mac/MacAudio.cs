@@ -39,6 +39,8 @@ public sealed unsafe class MacMicrophone : IAudioRecorder
     const int Rate = 16000, BufferBytes = Rate * 2 / 20;
     const string NoAccess = "Нет доступа к микрофону. Откройте «Системные настройки» → «Конфиденциальность и безопасность» → «Микрофон» и включите Japanese AI Teacher.";
     nint queue; GCHandle handle; MemoryStream? data;
+    // Статус доступа в уже запущенной программе может остаться «не спрашивали» и после ответа: после вопроса просто пишем.
+    static bool asked;
 
     public IReadOnlyList<string> Microphones => [.. MacDevices.Inputs().Select(d => d.Name)];
 
@@ -56,7 +58,7 @@ public sealed unsafe class MacMicrophone : IAudioRecorder
         }
         catch { Close(); throw; }
         // Система показывает вопрос о доступе при первом включении, а записывает пока тишину.
-        if (access == 0) { Close(); throw new SpeechException("macOS спрашивает доступ к микрофону. Разрешите его и начните запись ещё раз."); }
+        if (access == 0 && !asked) { asked = true; Close(); throw new SpeechException("macOS спрашивает доступ к микрофону. Разрешите его и начните запись ещё раз."); }
     }
 
     static void Check(int status) { if (status != 0) throw new SpeechException($"Не удалось включить микрофон (код {status})."); }
@@ -73,6 +75,8 @@ public sealed unsafe class MacMicrophone : IAudioRecorder
     public Task<AudioClip> StopAsync() => queue == 0 ? throw new InvalidOperationException("Запись не идёт") : Task.Delay(Tail).ContinueWith(_ =>
     {
         Close(); var pcm = data!.ToArray(); if (pcm.Length == 0) throw new SpeechException("Микрофон не передал звук. Проверьте, что он подключён.");
+        // Без доступа macOS отдаёт ровную тишину.
+        if (!pcm.AsSpan().ContainsAnyExcept((byte)0)) throw new SpeechException(NoAccess);
         return new AudioClip(pcm, Rate);
     }, TaskScheduler.Default);
 }

@@ -253,6 +253,33 @@ public class UiTests : IDisposable
         vm.StartDiagnosticCommand.Execute(null); await Until(() => vm.Title == "Проверка уровня" && !vm.IsBusy); Assert.False(vm.Turns[0].HasHint); Assert.True(vm.Turns[0].CanGiveUp); Shot(w, "diagnostic");
     }
 
+    /// <summary>С выключенным переводом японские фразы преподавателя видны без русского, в занятии дня и в проверке.</summary>
+    [AvaloniaFact]
+    public async Task Translation_switch_hides_teacher_translations()
+    {
+        var (w, vm) = Open(); w.Width = 1060; w.Height = 4000; await Until(() => vm.CanStart && vm.Engines.Count > 0); vm.ShowRu = false;
+        var seen = new List<string>();
+        async Task Walk(int steps)
+        {
+            for (int i = 0; i < steps && vm.CanTalk; i++)
+            {
+                var last = vm.Turns[^1]; int n = vm.Turns.Count;
+                if (last.CanContinue) vm.ContinueCommand.Execute(last); else if (last.CanGiveUp) vm.GiveUpCommand.Execute(last); else break;
+                await Until(() => vm.Turns.Count > n && !vm.IsBusy);
+            }
+            Dispatcher.UIThread.RunJobs();
+            var shown = w.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text!).ToList();
+            foreach (var t in vm.Turns.Where(t => t.IsPartner && t.HasJapanese && !string.IsNullOrEmpty(t.Ru))) { seen.Add(t.Ru!); Assert.DoesNotContain(shown, x => x.Contains(t.Ru!)); }
+            foreach (var t in vm.Turns.Where(t => t.SampleRu is { Length: > 0 })) Assert.DoesNotContain(shown, x => x.Contains(t.SampleRu!));
+        }
+        vm.StartSceneCommand.Execute(LessonPractice.Scene(1)); await Until(() => vm.Turns.Count == 1 && !vm.StartSceneCommand.IsRunning); await Walk(8);
+        Assert.Contains(seen, r => r.Length > 0); Assert.DoesNotContain("Танака — служащий компании.", vm.Turns[0].TaskText);
+        vm.StartDailyCommand.Execute(null); await Until(() => vm.Title == "Занятие дня" && !vm.IsBusy); await Walk(12);
+        vm.StartDiagnosticCommand.Execute(null); await Until(() => vm.Title == "Проверка уровня" && !vm.IsBusy); await Walk(6);
+        vm.ShowRu = true; Dispatcher.UIThread.RunJobs();
+        Assert.Contains(w.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && seen.Contains(t.Text ?? ""));
+    }
+
     [AvaloniaFact]
     public async Task Lesson_explains_then_gives_tasks()
     {
