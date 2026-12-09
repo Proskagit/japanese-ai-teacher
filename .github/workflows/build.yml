@@ -1,5 +1,10 @@
 name: build
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release: { description: "Выпустить после проверки, например mac-v0.1.2. Пусто — только проверка.", required: false, default: "" }
 permissions: { contents: read }
 jobs:
   test:
@@ -111,13 +116,13 @@ jobs:
           Copy-Item scripts\windows-uninstall.ps1 "$env:TEMP\u.ps1"; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\u.ps1" -All -Quiet
           if (Test-Path $data) { throw 'Data left' }
 
-  # Выпуск по тегу mac-vX.Y.Z или win-vX.Y.Z: только после установки с нуля на обеих системах. Тег ставится с согласия владельца.
+  # Выпуск mac-vX.Y.Z или win-vX.Y.Z: по тегу или кнопкой «Run workflow» с полем release. Только после установки с нуля на обеих системах и только владельцем.
   release:
     needs: [test, mac-install, windows-install]
-    if: startsWith(github.ref, 'refs/tags/mac-v') || startsWith(github.ref, 'refs/tags/win-v')
+    if: startsWith(github.ref, 'refs/tags/mac-v') || startsWith(github.ref, 'refs/tags/win-v') || startsWith(inputs.release, 'mac-v') || startsWith(inputs.release, 'win-v')
     runs-on: ubuntu-latest
     permissions: { contents: write }
-    env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ github.ref_name }}" }
+    env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.release || github.ref_name }}" }
     steps:
       - run: git clone -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" . && git fetch -q origin "$GITHUB_REF" && git checkout -q FETCH_HEAD
       - name: Версия в скриптах совпадает с тегом
@@ -128,7 +133,7 @@ jobs:
             win-v*) grep -q "\$Version = '$v'" scripts/windows-app.ps1 && grep -q "'$TAG'" scripts/windows-install.ps1 ;;
           esac || { echo "Версия в scripts/ не равна $TAG"; exit 1; }
       - uses: actions/download-artifact@v5
-        with: { name: "${{ startsWith(github.ref_name, 'mac-v') && 'mac-app' || 'win-app' }}" }
+        with: { name: "${{ startsWith(inputs.release || github.ref_name, 'mac-v') && 'mac-app' || 'win-app' }}" }
       - run: |
           v="${TAG#*-v}"
           if [ "${TAG%%-*}" = mac ]; then
@@ -145,4 +150,6 @@ jobs:
           printf '%s\n\n%s\n\n%s\n\n%s\n' "Проверочная сборка: установка с нуля проверена на сервере GitHub." "Установка и обновление одной строкой:" "$how" "Подробности: [docs/$doc]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/docs/$doc). Учебника и чьих-либо данных в сборке нет." > notes.md
           # Выпуск мог создать владелец на сайте вместе с тегом: тогда только прикладываем программу.
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then gh release upload "$TAG" "$file" -R "$GITHUB_REPOSITORY" --clobber
-          else gh release create "$TAG" "$file" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "$title" --notes-file notes.md; fi
+          # Запуск кнопкой «Run workflow»: тег ставится на проверенный коммит.
+          elif [ "$GITHUB_REF" = "refs/tags/$TAG" ]; then gh release create "$TAG" "$file" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "$title" --notes-file notes.md
+          else gh release create "$TAG" "$file" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "$title" --notes-file notes.md; fi
