@@ -22,7 +22,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 plutil -lint "$app/Contents/Info.plist"
-cp scripts/ndlocr-requirements.txt "$app/Contents/Resources/"
+cp scripts/ndlocr-requirements-mac.txt "$app/Contents/Resources/ndlocr-requirements.txt"
 # Подпись без аккаунта Apple: без неё программа для Apple Silicon не запустится.
 codesign --force --deep --sign - "$app"
 codesign --verify --deep "$app"
