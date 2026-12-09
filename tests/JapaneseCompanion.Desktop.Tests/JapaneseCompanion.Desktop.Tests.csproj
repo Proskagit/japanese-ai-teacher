@@ -10,5 +10,6 @@
     <Using Include="Xunit" />
     <Compile Remove="MacTests.cs" Condition="'$(JcPlatform)' != 'Mac'" />
     <Compile Remove="SpeakerTests.cs" Condition="'$(JcPlatform)' != 'Windows'" />
+    <Compile Remove="WindowsInstallTests.cs" Condition="'$(JcPlatform)' != 'Windows'" />
   </ItemGroup>
 </Project>

@@ -2,7 +2,17 @@
 
 Разговорный тренажёр японского для Windows. Версия для Mac собрана, на живом Mac ещё не проверена: [mac.md](docs/mac.md). Готовы голосовой диалог (фаза 1), память об ошибках, навыках и словах ([фаза 2](docs/phase2.md)), распознанный учебник ([фаза 3](docs/phase3.md)) и ежедневная программа с объяснениями и заданиями ([фаза 4](docs/phase4.md)). Дальше — [план](docs/plan.md).
 
-## Запуск
+## Установка
+
+Windows: одна строка в PowerShell, подробности в [windows.md](docs/windows.md).
+
+```powershell
+irm https://raw.githubusercontent.com/Proskagit/japanese-ai-teacher/main/scripts/windows-install.ps1 | iex
+```
+
+Mac: [mac.md](docs/mac.md).
+
+## Запуск из исходников
 
 Команды выполняются в корне проекта.
 

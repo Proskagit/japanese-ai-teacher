@@ -15,6 +15,12 @@ jobs:
         with: { global-json-file: global.json }
       - run: mkdir shots && JC_SHOTS="$PWD/shots" dotnet test JapaneseCompanion.slnx --logger "console;verbosity=detailed"
         shell: bash
+      - if: runner.os == 'Windows'
+        run: scripts/windows-app.ps1
+        shell: pwsh
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with: { name: win-app, path: dist/JapaneseAITeacher-win-x64.zip, retention-days: 7 }
       - if: runner.os == 'macOS'
         run: scripts/mac-app.sh
       - if: runner.os == 'macOS'
@@ -56,3 +62,51 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mac-window, path: window.png, retention-days: 7, if-no-files-found: ignore }
+
+  # Установка с нуля, как у пользователя: Windows PowerShell 5.1, без администратора. Модель маленькая.
+  windows-install:
+    needs: test
+    if: github.ref == 'refs/heads/mac' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    steps:
+      - run: git clone -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" . && git fetch -q origin "$GITHUB_REF" && git checkout -q FETCH_HEAD
+        shell: bash
+      - uses: actions/setup-dotnet@v5
+        with: { global-json-file: global.json }
+      - uses: actions/download-artifact@v5
+        with: { name: win-app }
+      - name: Установка
+        shell: powershell
+        run: |
+          $env:JC_MODEL = 'gemma3:270m'; $env:JC_ZIP = "$PWD\JapaneseAITeacher-win-x64.zip"; $env:JC_NO_OPEN = '1'
+          Get-Content -Raw -Encoding UTF8 scripts\windows-install.ps1 | Invoke-Expression
+          Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\JapaneseAITeacher' | Select-Object DisplayName, DisplayVersion, EstimatedSize, UninstallString | Format-List
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Programs'))\Japanese AI Teacher.lnk")) { throw 'Нет ярлыка' }
+      - name: Модель на месте, где её ищет программа
+        shell: powershell
+        run: |
+          $engines = "$env:LOCALAPPDATA\JapaneseAITeacher\engines"; $env:OLLAMA_HOST = '127.0.0.1:11502'; $env:OLLAMA_MODELS = "$engines\models\ollama"
+          $p = Start-Process "$engines\ollama\ollama.exe" serve -PassThru -WindowStyle Hidden; Start-Sleep 5
+          $list = & "$engines\ollama\ollama.exe" list; $list; Stop-Process -Id $p.Id -Force
+          if (-not ($list -match 'gemma3:270m')) { throw 'Модели нет' }
+      - run: dotnet test tests/JapaneseCompanion.Desktop.Tests --filter "FullyQualifiedName~WindowsInstallTests" --logger "console;verbosity=detailed"
+        shell: bash
+        env: { JC_WIN_ENGINES: "1" }
+      - name: Запуск программы и закрытие движков после сбоя
+        shell: powershell
+        run: |
+          $engines = "$env:LOCALAPPDATA\JapaneseAITeacher\engines"
+          $p = Start-Process "$env:LOCALAPPDATA\Programs\JapaneseAITeacher\JapaneseAITeacher.exe" -PassThru; Start-Sleep 60
+          $running = Get-Process | Where-Object { $_.Path -like "$engines\*" }; $running | Select-Object ProcessName, Path | Format-Table -AutoSize
+          if ($p.HasExited -or -not ($running | Where-Object ProcessName -eq 'run')) { throw 'Программа или озвучка не запустились' }
+          Stop-Process -Id $p.Id -Force; Start-Sleep 8
+          $left = Get-Process | Where-Object { $_.Path -like "$engines\*" }; if ($left) { $left | Format-Table ProcessName; throw 'Движки остались' }
+      - name: Удаление
+        shell: powershell
+        run: |
+          $data = "$env:LOCALAPPDATA\JapaneseAITeacher"; New-Item -ItemType File -Force "$data\companion.db" | Out-Null
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\JapaneseAITeacher\uninstall.ps1" -KeepData -Quiet
+          foreach ($path in "$env:LOCALAPPDATA\Programs\JapaneseAITeacher", "$data\engines", "$([Environment]::GetFolderPath('Programs'))\Japanese AI Teacher.lnk", 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\JapaneseAITeacher') { if (Test-Path $path) { throw "Осталось: $path" } }
+          if (-not (Test-Path "$data\companion.db")) { throw 'Прогресс удалён, хотя просили оставить' }
+          Copy-Item scripts\windows-uninstall.ps1 "$env:TEMP\u.ps1"; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\u.ps1" -All -Quiet
+          if (Test-Path $data) { throw 'Данные остались' }
