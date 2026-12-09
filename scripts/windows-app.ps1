@@ -1,5 +1,5 @@
-﻿# Собирает dist\JapaneseAITeacher-win-x64.zip. Запускать на Windows из корня проекта: scripts\windows-app.ps1 0.1.1
-param([string]$Version = '0.1.1')
+﻿# Собирает dist\JapaneseAITeacher-win-x64.zip. Запускать на Windows из корня проекта: scripts\windows-app.ps1 0.1.2
+param([string]$Version = '0.1.2')
 $ErrorActionPreference = 'Stop'
 if (Test-Path dist) { Remove-Item -Recurse -Force dist }
 dotnet publish src/JapaneseCompanion.Desktop -c Release -r win-x64 --self-contained -p:DebugType=none -p:Version=$Version -o dist/app

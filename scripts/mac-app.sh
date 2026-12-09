@@ -1,5 +1,5 @@
 #!/bin/bash
-# Собирает dist/JapaneseAITeacher-mac-arm64.zip. Запускать на Mac из корня проекта: scripts/mac-app.sh 0.1.0
+# Собирает dist/JapaneseAITeacher-mac-arm64.zip. Запускать на Mac из корня проекта: scripts/mac-app.sh 0.1.2
 set -euo pipefail
 version="${1:-0.1.2}"
 app="dist/Japanese AI Teacher.app"

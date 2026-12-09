@@ -5,7 +5,7 @@
 function Install-JapaneseAITeacher {
     $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
     $model = if ($env:JC_MODEL) { $env:JC_MODEL } else { 'gemma4:12b' }
-    $tag = if ($env:JC_TAG) { $env:JC_TAG } else { 'win-v0.1.1' }
+    $tag = if ($env:JC_TAG) { $env:JC_TAG } else { 'win-v0.1.2' }
     $repo = 'https://github.com/Proskagit/japanese-ai-teacher'
     $data = Join-Path $env:LOCALAPPDATA 'JapaneseAITeacher'
     $engines = Join-Path $data 'engines'
