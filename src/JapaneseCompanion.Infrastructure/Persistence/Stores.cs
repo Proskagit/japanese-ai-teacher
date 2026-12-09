@@ -30,7 +30,7 @@ public class DialogueStore(AppDbFactory factory) : IDialogueStore
     public async Task<Session?> FindActiveAsync() { await using var db = factory.CreateDbContext(); return await Full(db).OrderByDescending(s => s.Id).FirstOrDefaultAsync(s => s.Status == SessionStatus.Active); }
     public async Task<Session?> GetAsync(long id) { await using var db = factory.CreateDbContext(); return await Full(db).FirstOrDefaultAsync(s => s.Id == id); }
     /// <summary>Занятия, где ученик сказал хотя бы одну фразу.</summary>
-    public async Task<IReadOnlyList<Session>> RecentAsync(int count) { await using var db = factory.CreateDbContext(); return await Full(db).Where(s => s.Turns.Any(t => t.Role == TurnRole.Learner)).OrderByDescending(s => s.Id).Take(count).ToListAsync(); }
+    public async Task<IReadOnlyList<Session>> RecentAsync(int count) { await using var db = factory.CreateDbContext(); return await Full(db).Where(s => s.Turns.Any(t => t.Role == TurnRole.Learner)).OrderByDescending(s => s.StartedAt).Take(count).ToListAsync(); }
     public async Task<int> CountCloudCallsAsync(DateTime sinceUtc) { await using var db = factory.CreateDbContext(); return await db.AiCalls.CountAsync(c => c.IsCloud && c.CreatedAt >= sinceUtc); }
 }
 
@@ -39,14 +39,15 @@ public class MemoryStore(AppDbFactory factory) : IMemoryStore
     public async Task<IReadOnlyList<(string Scene, Turn Turn)>> LearnerTurnsAsync()
     {
         await using var db = factory.CreateDbContext();
-        var rows = await db.Sessions.AsNoTracking().SelectMany(s => s.Turns.Where(t => t.Role == TurnRole.Learner && t.Status == TurnStatus.Done), (s, t) => new { s.SceneId, Turn = t }).OrderBy(x => x.Turn.Id).ToListAsync();
+        var rows = await db.Sessions.AsNoTracking().SelectMany(s => s.Turns.Where(t => t.Role == TurnRole.Learner && t.Status == TurnStatus.Done), (s, t) => new { s.SceneId, Turn = t }).OrderBy(x => x.Turn.CreatedAt).ThenBy(x => x.Turn.Id).ToListAsync();
         return [.. rows.Select(r => (r.SceneId, r.Turn))];
     }
 
     public async Task SetDisputedAsync(Turn turn, bool disputed)
     {
-        await using var db = factory.CreateDbContext();
+        await using var db = factory.CreateDbContext(); await using var all = await db.Database.BeginTransactionAsync();
         await db.Turns.Where(t => t.Id == turn.Id).ExecuteUpdateAsync(s => s.SetProperty(t => t.Disputed, disputed));
+        SyncMark.Put(db, SyncMark.Turn(turn.CreatedAt), disputed, DateTime.UtcNow); await db.SaveChangesAsync(); await all.CommitAsync();
         turn.Disputed = disputed;
     }
 
@@ -63,8 +64,10 @@ public class MemoryStore(AppDbFactory factory) : IMemoryStore
     public async Task<IReadOnlyList<SavedWord>> WordsAsync() { await using var db = factory.CreateDbContext(); return await db.Words.AsNoTracking().OrderByDescending(w => w.LastLookupAt).ToListAsync(); }
     public async Task DeleteWordAsync(long id)
     {
-        await using var db = factory.CreateDbContext();
-        await db.Cards.Where(c => db.Words.Any(w => w.Id == id && w.Key == c.Key)).ExecuteDeleteAsync(); await db.Words.Where(w => w.Id == id).ExecuteDeleteAsync();
+        await using var db = factory.CreateDbContext(); await using var all = await db.Database.BeginTransactionAsync();
+        if (await db.Words.Where(w => w.Id == id).Select(w => w.Key).FirstOrDefaultAsync() is not { } key) return;
+        SyncMark.Put(db, SyncMark.Word(key), true, DateTime.UtcNow); await db.SaveChangesAsync();
+        await db.Cards.Where(c => db.Words.Any(w => w.Id == id && w.Key == c.Key)).ExecuteDeleteAsync(); await db.Words.Where(w => w.Id == id).ExecuteDeleteAsync(); await all.CommitAsync();
     }
 }
 

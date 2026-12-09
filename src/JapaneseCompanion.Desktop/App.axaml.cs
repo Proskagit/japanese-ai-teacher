@@ -12,6 +12,7 @@ using JapaneseCompanion.Infrastructure.Ai;
 using JapaneseCompanion.Infrastructure.Japanese;
 using JapaneseCompanion.Infrastructure.Persistence;
 using JapaneseCompanion.Infrastructure.Speech;
+using JapaneseCompanion.Infrastructure.Sync;
 using JapaneseCompanion.Infrastructure.Textbook;
 using JapaneseCompanion.Platform;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,8 @@ namespace JapaneseCompanion.Desktop;
 public class App : Application
 {
     public const string Model = "gemma4:12b";
+    /// <summary>ClientID приложения на oauth.yandex.ru, это не секрет. Пока пусто, раздел Яндекс Диска скрыт.</summary>
+    public const string YandexClient = "";
     /// <summary>После закрытия окна запустить программу снова: восстанавливается копия.</summary>
     public static bool Restart { get; set; }
 
@@ -66,7 +69,7 @@ public class App : Application
             .AddSingleton<IKanaReader, KanaReader>()
             .AddSingleton<ITextbookStore, TextbookStore>().AddSingleton<IPageOcr>(new NdlOcr(Path.Combine(paths.Engines, "ndlocr"))).AddSingleton<TextbookImporter>().AddSingleton<TextbookViewModel>()
             .AddSingleton<IReviewStore, ReviewStore>().AddSingleton<CourseRunner>().AddSingleton<VoiceInput>().AddSingleton<WordLookup>().AddSingleton<DialogueService>().AddSingleton<IEngines, LocalEngines>()
-            .AddSingleton<ProgressBackup>().AddSingleton<BackupViewModel>().AddSingleton<SettingsViewModel>().AddSingleton<MainViewModel>()
+            .AddSingleton<ProgressBackup>().AddSingleton<BackupViewModel>().AddSingleton<ProgressSync>().AddSingleton(s => new YandexDisk(new HttpClient { Timeout = TimeSpan.FromSeconds(100) }, s.GetRequiredService<ISecretStore>(), s.GetRequiredService<ProgressSync>(), YandexClient)).AddSingleton<SyncViewModel>().AddSingleton<SettingsViewModel>().AddSingleton<MainViewModel>()
             .BuildServiceProvider();
     }
 }

@@ -15,15 +15,16 @@ public partial class SettingsViewModel : ObservableObject
     static readonly string[] Virtual = ["krisp", "broadcast", "steam", "oculus", "virtual"];
     readonly AppSettings settings; readonly DialogueService dialogue; readonly ITextToSpeech tts; readonly ChatGptProvider chatGpt; readonly IAudioRecorder recorder; readonly ILogger<SettingsViewModel> log;
 
-    public SettingsViewModel(AppSettings settings, DialogueService dialogue, ITextToSpeech tts, ChatGptProvider chatGpt, IAudioRecorder recorder, BackupViewModel backup, ILogger<SettingsViewModel> log)
+    public SettingsViewModel(AppSettings settings, DialogueService dialogue, ITextToSpeech tts, ChatGptProvider chatGpt, IAudioRecorder recorder, BackupViewModel backup, SyncViewModel sync, ILogger<SettingsViewModel> log)
     {
-        Backup = backup;
+        (Backup, Sync) = (backup, sync);
         (this.settings, this.dialogue, this.tts, this.chatGpt, this.recorder, this.log) = (settings, dialogue, tts, chatGpt, recorder, log);
         dialogue.CloudDailyLimit = settings.CloudLimit;
         RefreshMicrophones();
     }
 
     public BackupViewModel Backup { get; }
+    public SyncViewModel Sync { get; }
     public ObservableCollection<string> Microphones { get; } = [];
     public ObservableCollection<Voice> Voices { get; } = [];
 

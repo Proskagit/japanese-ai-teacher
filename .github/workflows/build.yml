@@ -37,6 +37,12 @@ jobs:
         with: { name: mac-app }
       - run: |
           JC_MODEL=gemma3:270m JC_ZIP="$PWD/JapaneseCompanion-mac-arm64.zip" JC_NO_OPEN=1 bash scripts/mac-install.sh > install.log 2>&1 || { tail -c 3000 install.log; exit 1; }; tail -c 1500 install.log
+      - name: Модель на месте, где её ищет программа
+        run: |
+          engines="$HOME/Library/Application Support/JapaneseCompanion/engines"
+          grep -oE 'OLLAMA_MODELS:.{90}|total blobs: [0-9]+' "$engines/ollama-install.log" || true; find "$engines/models/ollama" -maxdepth 3 | head -20; ls -la "$HOME/.ollama" || true
+          export OLLAMA_HOST=127.0.0.1:11502 OLLAMA_MODELS="$engines/models/ollama"; "$engines/ollama/ollama" serve >serve.log 2>&1 & sleep 5
+          export OLLAMA_HOST=127.0.0.1:11502; "$HOME/Library/Application Support/JapaneseCompanion/engines/ollama/ollama" list | tee list.txt; grep "total blobs" serve.log; kill %1; grep -q gemma3:270m list.txt
       - run: JC_MAC_ENGINES=1 dotnet test tests/JapaneseCompanion.Desktop.Tests --filter "FullyQualifiedName~MacTests" --logger "console;verbosity=detailed"
       - name: Запуск программы и закрытие движков после сбоя
         run: |

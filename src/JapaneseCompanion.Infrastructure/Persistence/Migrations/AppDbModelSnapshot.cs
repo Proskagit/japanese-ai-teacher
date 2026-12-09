@@ -397,6 +397,22 @@ namespace JapaneseCompanion.Infrastructure.Persistence.Migrations
                     b.ToTable("setting", (string)null);
                 });
 
+            modelBuilder.Entity("JapaneseCompanion.Infrastructure.Persistence.SyncMark", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("On")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("sync_mark", (string)null);
+                });
+
             modelBuilder.Entity("JapaneseCompanion.Core.Conversation.AiCall", b =>
                 {
                     b.HasOne("JapaneseCompanion.Core.Conversation.Session", null)

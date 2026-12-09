@@ -199,6 +199,24 @@
             <TextBlock Text="{Binding AccountMessage}" TextWrapping="Wrap" IsVisible="{Binding AccountMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Text="Не больше запросов в ChatGPT за день" />
             <NumericUpDown Minimum="0" Maximum="1000" Increment="10" FormatString="0" Value="{Binding CloudLimit}" Width="160" HorizontalAlignment="Left" />
+            <StackPanel Spacing="8" DataContext="{Binding Sync}" x:DataType="vm:SyncViewModel" IsVisible="{Binding IsAvailable}">
+              <TextBlock Text="Яндекс Диск" FontWeight="SemiBold" Margin="0,10,0,0" />
+              <TextBlock Classes="muted" Text="Общий прогресс на всех ваших компьютерах. Занятия, слова и повторения хранятся в отдельной папке на вашем Диске, к другим файлам у программы доступа нет. Учебник и настройки туда не попадают. Обновляется при запуске и после каждого законченного занятия." />
+              <Button Content="Подключить Яндекс Диск" Command="{Binding ConnectCommand}" IsVisible="{Binding CanConnect}" />
+              <StackPanel Spacing="8" IsVisible="{Binding IsWaiting}">
+                <TextBlock Text="В браузере открылась страница Яндекса. Разрешите доступ, скопируйте код и вставьте его сюда." TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBox Text="{Binding Code}" PlaceholderText="Код" Width="220" />
+                  <Button Content="Готово" Classes="accent" Command="{Binding ConfirmCommand}" />
+                  <Button Content="Отмена" Command="{Binding CancelCommand}" />
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsConnected}">
+                <Button Content="Синхронизировать" Command="{Binding SyncCommand}" />
+                <Button Content="Отключить" Command="{Binding DisconnectCommand}" />
+              </StackPanel>
+              <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
             <StackPanel Spacing="8" DataContext="{Binding Backup}" x:DataType="vm:BackupViewModel">
               <TextBlock Text="Копии прогресса" FontWeight="SemiBold" Margin="0,10,0,0" />
               <TextBlock Classes="muted" Text="Каждый день при запуске программа сама сохраняет копию на этом ПК и хранит 14 последних. В копии ваши занятия, слова, настройки и распознанный текст учебника. PDF и входа в ChatGPT в ней нет." />

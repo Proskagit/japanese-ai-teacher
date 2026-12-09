@@ -19,6 +19,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Fragment> Fragments => Set<Fragment>();
     public DbSet<TextbookWord> TextbookWords => Set<TextbookWord>();
     public DbSet<ReviewCard> Cards => Set<ReviewCard>();
+    public DbSet<SyncMark> Marks => Set<SyncMark>();
     public DbSet<Setting> Settings => Set<Setting>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder c)
@@ -40,6 +41,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<TextbookFile>().ToTable("textbook");
         m.Entity<Fragment>(e => { e.ToTable("fragment"); e.HasOne<TextbookFile>().WithMany().HasForeignKey(f => f.TextbookId); e.HasIndex(f => f.Lesson); e.Ignore(f => f.Page); e.Ignore(f => f.Reference); });
         m.Entity<TextbookWord>(e => { e.ToTable("textbook_word"); e.HasOne<TextbookFile>().WithMany().HasForeignKey(w => w.TextbookId); e.HasIndex(w => w.Lesson); });
+        m.Entity<SyncMark>(e => { e.ToTable("sync_mark"); e.HasKey(s => s.Key); e.Ignore(s => s.WordKey); e.Ignore(s => s.TurnTime); });
         m.Entity<Setting>(e => { e.ToTable("setting"); e.HasKey(s => s.Key); });
     }
 

@@ -71,11 +71,16 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
             Message = HasPending ? "Занятие восстановлено. На последнюю фразу ещё нет ответа: нажмите «Повторить»." : "Занятие восстановлено, можно продолжать.";
         }
         if (settingsView.Backup.Notice is { } notice) Message = notice + (Message is null ? "" : "\n" + Message);
+        settingsView.Sync.Received += async () => { await LoadHistoryAsync(); if (Progress is not null) Progress = await ProgressAsync(); };
         _ = CopyProgressAsync();
         await StartEnginesAsync();
     }
 
-    async Task CopyProgressAsync() { if (await settingsView.Backup.AutoAsync() is { } error) Message = Message is null ? error : Message + "\n" + error; }
+    async Task CopyProgressAsync()
+    {
+        void Add(string? error) { if (error is not null) Message = Message is null ? error : Message + "\n" + error; }
+        Add(await settingsView.Backup.AutoAsync()); Add(await settingsView.Sync.AutoAsync());
+    }
 
     [RelayCommand]
     async Task StartEnginesAsync()

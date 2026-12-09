@@ -56,8 +56,7 @@ public class ProgressBackup(AppDbFactory factory)
             lock (gate)
                 try
                 {
-                    File.Copy(source, copy, true); info = Inspect(copy); var known = Known();
-                    if (Rows(copy, "select MigrationId from __EFMigrationsHistory").Any(m => !known.Contains(m))) throw new BackupException("Копия сделана более новой версией программы. Обновите программу.");
+                    File.Copy(source, copy, true); info = Inspect(copy); CheckVersion(factory, copy);
                     use(copy);
                 }
                 finally { File.Delete(copy); }
@@ -65,7 +64,11 @@ public class ProgressBackup(AppDbFactory factory)
         return info!;
     }
 
-    HashSet<string> Known() { using var db = factory.CreateDbContext(); return [.. db.Database.GetMigrations()]; }
+    internal static void CheckVersion(AppDbFactory factory, string file)
+    {
+        using var db = factory.CreateDbContext(); var known = db.Database.GetMigrations().ToHashSet();
+        if (Rows(file, "select MigrationId from __EFMigrationsHistory").Any(m => !known.Contains(m))) throw new BackupException("Копия сделана более новой версией программы. Обновите программу.");
+    }
 
     static void Guard(Action act)
     {

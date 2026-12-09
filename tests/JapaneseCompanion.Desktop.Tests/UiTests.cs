@@ -59,7 +59,7 @@ public class UiTests : IDisposable
         var db = new AppDbFactory(Path.Combine(dir, "companion.db")); db.Initialize();
         var kana = new KanaReader(); var store = new DialogueStore(db); var settings = new AppSettings(new(db)); var books = new TextbookStore(db, kana);
         var course = new CourseRunner(new MemoryStore(db), new ReviewStore(db), kana, TimeProvider.System, books); var dialogue = new DialogueService(store, [teacher], kana, TimeProvider.System, null, books, course); var textbook = new TextbookViewModel(books, new(books, new JapaneseCompanion.Infrastructure.Textbook.NdlOcr(""), kana, TimeProvider.System), NullLogger<TextbookViewModel>.Instance);
-        var view = new SettingsViewModel(settings, dialogue, sound, new ChatGptProvider(new(), new NoSecrets()), sound, new(new(db), settings, NullLogger<BackupViewModel>.Instance), NullLogger<SettingsViewModel>.Instance);
+        var view = new SettingsViewModel(settings, dialogue, sound, new ChatGptProvider(new(), new NoSecrets()), sound, new(new(db), settings, NullLogger<BackupViewModel>.Instance), new(new(new(), new NoSecrets(), new(db), "test"), NullLogger<SyncViewModel>.Instance), NullLogger<SettingsViewModel>.Instance);
         var vm = new MainViewModel(dialogue, store, new VoiceInput(sound, kana), sound, sound, sound, settings, view, sound, new([teacher]), new LearningMemory(new MemoryStore(db), kana, TimeProvider.System), textbook, course, NullLogger<MainViewModel>.Instance);
         var w = new MainWindow { DataContext = vm }; w.Show();
         return (w, vm);
@@ -164,6 +164,13 @@ public class UiTests : IDisposable
         b.ChooseCommand.Execute(file); await Until(() => b.Question is not null); Assert.Contains("В копии: ваших ответов 1", b.Question); Shot(w, "backup");
         bool restart = false; b.RestartNeeded += () => restart = true; b.RestoreCommand.Execute(null); await Until(() => restart); Assert.True(File.Exists(Path.Combine(dir, "companion.db.restore"))); App.Restart = false;
         var (_, again) = Open(); await Until(() => again.Message is not null); Assert.Contains("восстановлен из копии", again.Message); Assert.Equal(folder, again.Settings.Backup.Folder);
+    }
+
+    [AvaloniaFact]
+    public async Task Yandex_disk_asks_for_code()
+    {
+        var (w, vm) = Open(); w.Height = 1250; await Until(() => vm.Engines.Count > 0); var s = vm.Settings.Sync; string? page = null; s.OpenPage = u => page = u;
+        vm.ToggleSettingsCommand.Execute(null); s.ConnectCommand.Execute(null); Assert.StartsWith("https://oauth.yandex.ru/authorize?", page); Assert.True(s.IsWaiting); Shot(w, "yandex"); s.CancelCommand.Execute(null); Assert.True(s.CanConnect);
     }
 
     /// <summary>Занятие дня на копии настоящей базы: JC_COPY — папка с companion.db.</summary>
