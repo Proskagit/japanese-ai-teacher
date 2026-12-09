@@ -81,14 +81,14 @@ jobs:
           $env:JC_MODEL = 'gemma3:270m'; $env:JC_ZIP = "$PWD\JapaneseAITeacher-win-x64.zip"; $env:JC_NO_OPEN = '1'
           Get-Content -Raw -Encoding UTF8 scripts\windows-install.ps1 | Invoke-Expression
           Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\JapaneseAITeacher' | Select-Object DisplayName, DisplayVersion, EstimatedSize, UninstallString | Format-List
-          if (-not (Test-Path "$([Environment]::GetFolderPath('Programs'))\Japanese AI Teacher.lnk")) { throw 'Нет ярлыка' }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Programs'))\Japanese AI Teacher.lnk")) { throw 'No shortcut' }
       - name: Модель на месте, где её ищет программа
         shell: powershell
         run: |
           $engines = "$env:LOCALAPPDATA\JapaneseAITeacher\engines"; $env:OLLAMA_HOST = '127.0.0.1:11502'; $env:OLLAMA_MODELS = "$engines\models\ollama"
           $p = Start-Process "$engines\ollama\ollama.exe" serve -PassThru -WindowStyle Hidden; Start-Sleep 5
           $list = & "$engines\ollama\ollama.exe" list; $list; Stop-Process -Id $p.Id -Force
-          if (-not ($list -match 'gemma3:270m')) { throw 'Модели нет' }
+          if (-not ($list -match 'gemma3:270m')) { throw 'No model' }
       - run: dotnet test tests/JapaneseCompanion.Desktop.Tests --filter "FullyQualifiedName~WindowsInstallTests" --logger "console;verbosity=detailed"
         shell: bash
         env: { JC_WIN_ENGINES: "1" }
@@ -98,15 +98,15 @@ jobs:
           $engines = "$env:LOCALAPPDATA\JapaneseAITeacher\engines"
           $p = Start-Process "$env:LOCALAPPDATA\Programs\JapaneseAITeacher\JapaneseAITeacher.exe" -PassThru; Start-Sleep 60
           $running = Get-Process | Where-Object { $_.Path -like "$engines\*" }; $running | Select-Object ProcessName, Path | Format-Table -AutoSize
-          if ($p.HasExited -or -not ($running | Where-Object ProcessName -eq 'run')) { throw 'Программа или озвучка не запустились' }
+          if ($p.HasExited -or -not ($running | Where-Object ProcessName -eq 'run')) { throw 'App or VOICEVOX did not start' }
           Stop-Process -Id $p.Id -Force; Start-Sleep 8
-          $left = Get-Process | Where-Object { $_.Path -like "$engines\*" }; if ($left) { $left | Format-Table ProcessName; throw 'Движки остались' }
+          $left = Get-Process | Where-Object { $_.Path -like "$engines\*" }; if ($left) { $left | Format-Table ProcessName; throw 'Engines left running' }
       - name: Удаление
         shell: powershell
         run: |
           $data = "$env:LOCALAPPDATA\JapaneseAITeacher"; New-Item -ItemType File -Force "$data\companion.db" | Out-Null
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\JapaneseAITeacher\uninstall.ps1" -KeepData -Quiet
-          foreach ($path in "$env:LOCALAPPDATA\Programs\JapaneseAITeacher", "$data\engines", "$([Environment]::GetFolderPath('Programs'))\Japanese AI Teacher.lnk", 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\JapaneseAITeacher') { if (Test-Path $path) { throw "Осталось: $path" } }
-          if (-not (Test-Path "$data\companion.db")) { throw 'Прогресс удалён, хотя просили оставить' }
+          foreach ($path in "$env:LOCALAPPDATA\Programs\JapaneseAITeacher", "$data\engines", "$([Environment]::GetFolderPath('Programs'))\Japanese AI Teacher.lnk", 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\JapaneseAITeacher') { if (Test-Path $path) { throw "Left: $path" } }
+          if (-not (Test-Path "$data\companion.db")) { throw 'Progress deleted with -KeepData' }
           Copy-Item scripts\windows-uninstall.ps1 "$env:TEMP\u.ps1"; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\u.ps1" -All -Quiet
-          if (Test-Path $data) { throw 'Данные остались' }
+          if (Test-Path $data) { throw 'Data left' }
