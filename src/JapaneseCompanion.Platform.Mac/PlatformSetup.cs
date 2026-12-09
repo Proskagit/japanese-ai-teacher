@@ -9,6 +9,6 @@ namespace JapaneseCompanion.Platform;
 public static class PlatformSetup
 {
     public static IServiceCollection AddPlatform(this IServiceCollection services, string data) => services
-        .AddSingleton<ISecretStore, Mac.SessionSecretStore>().AddSingleton<EngineHost, Mac.MacEngineHost>()
-        .AddSingleton<IAudioRecorder, Mac.NoMicrophone>().AddSingleton<IAudioPlayer, Mac.NoSpeaker>();
+        .AddSingleton<ISecretStore>(new Mac.KeychainSecretStore()).AddSingleton<EngineHost, Mac.MacEngineHost>()
+        .AddSingleton<IAudioRecorder, Mac.MacMicrophone>().AddSingleton<IAudioPlayer, Mac.MacSpeaker>();
 }

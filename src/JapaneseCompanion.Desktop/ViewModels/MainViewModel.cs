@@ -53,7 +53,9 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     public bool CanRecord => CanTalk && !IsIntro && !IsBusy && !IsRecognizing && !HasPending;
     public bool CanSend => CanRecord && !IsRecording && !string.IsNullOrWhiteSpace(Input);
     public bool CanStart => !IsBusy && !IsRecording && !IsRecognizing;
-    public string MicText => IsRecording ? "Готово (F2)" : "Говорить (F2)";
+    /// <summary>На Mac F2 по умолчанию меняет яркость, поэтому там есть второе сочетание.</summary>
+    public static string Hotkey => OperatingSystem.IsMacOS() ? "⌘R" : "F2";
+    public string MicText => (IsRecording ? "Готово" : "Говорить") + $" ({Hotkey})";
     public bool ShowRu { get => settings.ShowRu; set { settings.ShowRu = value; OnPropertyChanged(); foreach (var t in Turns) t.Refresh(); } }
     public bool ShowRomaji { get => settings.ShowRomaji; set { settings.ShowRomaji = value; OnPropertyChanged(); foreach (var t in Turns) t.Refresh(); } }
     public bool ShowKeyboard { get => settings.ShowKeyboard; set { settings.ShowKeyboard = value; OnPropertyChanged(); } }
@@ -183,7 +185,7 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
             var before = Input.TrimEnd(); if (before.Length == 0) rawAsr = null;
             if (KanaMode != KanaMode.Off && before.EndsWith('n')) before = before[..^1] + "ん";
             before += heard.Kana; if (before.Length > MaxInput) { before = before[..MaxInput]; Message = $"Фраза длиннее {MaxInput} знаков, конец отброшен."; }
-            Input = before; rawAsr += heard.Raw; Heard = null; Heard = $"Услышано: {heard.Raw} Проверьте текст и отправьте или нажмите F2 и договорите.";
+            Input = before; rawAsr += heard.Raw; Heard = null; Heard = $"Услышано: {heard.Raw} Проверьте текст и отправьте или нажмите {Hotkey} и договорите.";
         }
         catch (SpeechException e) { log.LogWarning(e, "Голосовой ввод"); Message = e.Message; }
         finally { IsRecording = false; IsRecognizing = false; }

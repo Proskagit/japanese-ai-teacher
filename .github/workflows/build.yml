@@ -13,8 +13,40 @@ jobs:
         shell: bash
       - uses: actions/setup-dotnet@v5
         with: { global-json-file: global.json }
-      - run: mkdir shots && JC_SHOTS="$PWD/shots" dotnet test JapaneseCompanion.slnx
+      - run: mkdir shots && JC_SHOTS="$PWD/shots" dotnet test JapaneseCompanion.slnx --logger "console;verbosity=detailed"
         shell: bash
+      - if: runner.os == 'macOS'
+        run: scripts/mac-app.sh
+      - if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with: { name: mac-app, path: dist/JapaneseCompanion-mac-arm64.zip, retention-days: 7 }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ matrix.os }}", path: shots, retention-days: 7 }
+
+  # Установка с нуля, как у пользователя. Модель маленькая: Gemma 12B на сервер не помещается.
+  mac-install:
+    needs: test
+    if: github.ref == 'refs/heads/mac' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    steps:
+      - run: git clone -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" . && git fetch -q origin "$GITHUB_REF" && git checkout -q FETCH_HEAD
+      - uses: actions/setup-dotnet@v5
+        with: { global-json-file: global.json }
+      - uses: actions/download-artifact@v5
+        with: { name: mac-app }
+      - run: |
+          JC_MODEL=gemma3:270m JC_ZIP="$PWD/JapaneseCompanion-mac-arm64.zip" JC_NO_OPEN=1 bash scripts/mac-install.sh > install.log 2>&1 || { tail -c 3000 install.log; exit 1; }; tail -c 1500 install.log
+      - run: JC_MAC_ENGINES=1 dotnet test tests/JapaneseCompanion.Desktop.Tests --filter "FullyQualifiedName~MacTests" --logger "console;verbosity=detailed"
+      - name: Запуск программы и закрытие движков после сбоя
+        run: |
+          open "$HOME/Applications/Japanese Companion.app"; sleep 60
+          pgrep -lf "Japanese Companion.app|engines/voicevox/run|engines/ollama/ollama" | cut -c1-160
+          pgrep -f "MacOS/JapaneseCompanion" >/dev/null && pgrep -f engines/voicevox/run >/dev/null
+          screencapture -x window.png || true
+          pkill -9 -f "MacOS/JapaneseCompanion"; sleep 8
+          if pgrep -lf "engines/voicevox/run|engines/ollama/ollama"; then echo "Движки остались"; exit 1; fi
+          cat "$HOME/Library/Application Support/JapaneseCompanion/logs/"*.log | cut -c1-300 | tail -30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-window, path: window.png, retention-days: 7, if-no-files-found: ignore }

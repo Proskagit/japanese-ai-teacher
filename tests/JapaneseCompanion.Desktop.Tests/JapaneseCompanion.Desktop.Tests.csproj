@@ -8,6 +8,7 @@
     <PackageReference Include="Avalonia.Headless.XUnit" Version="12.2.1" />
     <PackageReference Include="Avalonia.Skia" Version="12.2.1" />
     <Using Include="Xunit" />
+    <Compile Remove="MacTests.cs" Condition="'$(JcPlatform)' != 'Mac'" />
     <Compile Remove="SpeakerTests.cs" Condition="'$(JcPlatform)' != 'Windows'" />
   </ItemGroup>
 </Project>

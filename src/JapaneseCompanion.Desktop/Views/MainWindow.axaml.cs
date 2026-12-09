@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        if (OperatingSystem.IsMacOS()) KeyBindings.Add(new() { Gesture = new(Key.R, KeyModifiers.Meta), [!KeyBinding.CommandProperty] = new Avalonia.Data.Binding("ToggleRecordingCommand") });
         InputBox.TextChanged += (_, _) => ConvertInput();
         // До TextBox: сам он Enter не отдаёт.
         InputBox.AddHandler(KeyDownEvent, (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Model?.SendCommand.Execute(null); } }, RoutingStrategies.Tunnel);

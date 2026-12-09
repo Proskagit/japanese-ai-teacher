@@ -26,7 +26,12 @@ public class App : Application
     /// <summary>После закрытия окна запустить программу снова: восстанавливается копия.</summary>
     public static bool Restart { get; set; }
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this); Name = "Japanese Companion";
+        // Hiragino рисует кириллицу слишком широко: русские буквы берём из системного шрифта.
+        if (OperatingSystem.IsMacOS()) Resources["JapaneseFont"] = new Avalonia.Media.FontFamily("Helvetica Neue, Hiragino Sans");
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
