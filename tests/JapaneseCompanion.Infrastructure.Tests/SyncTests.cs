@@ -60,6 +60,15 @@ public class SyncTests : IDisposable
     }
 
     [Fact]
+    public async Task Own_scenes_follow_the_latest_change()
+    {
+        CustomSceneStore sa = new(a.Factory, TimeProvider.System), sb = new(b.Factory, TimeProvider.System); await a.Store.AddSessionAsync(Talk(Day, "1"));
+        var scene = new CustomScene { Id = CustomScene.NewId(), Title = "Баня", Partner = "банщик", Goal = "попариться" }; await sa.SaveAsync(scene); Send(a, b); Assert.Equal("Баня", Assert.Single(await sb.ListAsync()).Title);
+        scene.Title = "Онсэн"; await Task.Delay(20); await sb.SaveAsync(scene); Send(b, a); Assert.Equal("Онсэн", Assert.Single(await sa.ListAsync()).Title); Send(a, b); Assert.Equal("Онсэн", Assert.Single(await sb.ListAsync()).Title);
+        await Task.Delay(20); await sa.DeleteAsync(scene.Id); Send(b, a); Assert.Empty(await sa.ListAsync()); Send(a, b); Assert.Empty(await sb.ListAsync());
+    }
+
+    [Fact]
     public void Broken_file_changes_nothing() { foreach (var bad in new[] { "мусор"u8.ToArray(), [] }) Assert.Throws<BackupException>(() => new ProgressSync(a.Factory).Merge(bad)); Assert.Empty(Kana(a)); }
 
     /// <summary>Диск Яндекса в памяти, по его документации.</summary>

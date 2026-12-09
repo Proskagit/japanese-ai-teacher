@@ -1,5 +1,6 @@
 using System.Globalization;
 using JapaneseCompanion.Core.Japanese;
+using JapaneseCompanion.Core.Speech;
 using JapaneseCompanion.Infrastructure.Ai;
 using JapaneseCompanion.Infrastructure.Persistence;
 
@@ -18,7 +19,8 @@ public class AppSettings(SettingStore store)
 
     public string Provider { get => Get("provider") ?? OllamaProvider.ProviderId; set => Set("provider", value); }
     public string? Microphone { get => Get("microphone"); set => Set("microphone", value ?? ""); }
-    public int Voice { get => (int)Number("voice", 2); set => Set("voice", Text(value)); }
+    /// <summary>Голос VOICEVOX или <see cref="PartnerVoices.Rotate"/>: разные от занятия к занятию.</summary>
+    public int Voice { get => (int)Number("partner-voice", PartnerVoices.Rotate); set => Set("partner-voice", Text(value)); }
     public double Speed { get => Number("speed", 0.9); set => Set("speed", Text(Math.Round(value, 2))); }
     public bool AutoPlay { get => Flag("autoplay", true); set => Set("autoplay", value ? "1" : "0"); }
     public bool ShowRu { get => Flag("show-ru", true); set => Set("show-ru", value ? "1" : "0"); }

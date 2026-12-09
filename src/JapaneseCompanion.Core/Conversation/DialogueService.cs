@@ -22,19 +22,19 @@ public class DialogueService(IDialogueStore store, IEnumerable<IAiProvider> prov
     DateTime Now => time.GetUtcNow().UtcDateTime;
     public IAiProvider Provider(string id) => providers.First(p => p.Id == id);
 
-    public async Task<Session> StartAsync(string sceneId, string providerId)
+    public async Task<Session> StartAsync(string sceneId, string providerId, Voice? voice = null)
     {
         _ = Provider(providerId).WarmUpAsync(default);
         if (course is not null && await course.PlanAsync(sceneId) is { } plan)
         {
-            var s = new Session { SceneId = sceneId, ProviderId = Provider(providerId).Id, LineId = "0", Plan = plan, StartedAt = Now }; s.Turns.Add(await course.ShowAsync(s, 0));
+            var s = new Session { SceneId = sceneId, ProviderId = Provider(providerId).Id, LineId = "0", Plan = plan, StartedAt = Now, Voice = voice?.Id, Gender = voice?.Gender }; s.Turns.Add(await course.ShowAsync(s, 0));
             if (await store.FindActiveAsync() is { } before) await EndAsync(before, SessionStatus.Abandoned);
             await store.AddSessionAsync(s); return s;
         }
-        if (LessonPractice.Lesson(sceneId) is not null) return await StartLessonAsync(sceneId, providerId);
+        if (LessonPractice.Lesson(sceneId) is not null || Scenes.Find(sceneId).IsFree) return await StartLessonAsync(sceneId, providerId, voice);
         if (await store.FindActiveAsync() is { } old) await EndAsync(old, SessionStatus.Abandoned);
         var first = Scenes.Find(sceneId).First;
-        var session = new Session { SceneId = sceneId, ProviderId = Provider(providerId).Id, LineId = first.Id, StartedAt = Now };
+        var session = new Session { SceneId = sceneId, ProviderId = Provider(providerId).Id, LineId = first.Id, StartedAt = Now, Voice = voice?.Id, Gender = voice?.Gender };
         session.Turns.Add(Partner(first.Full, first));
         await store.AddSessionAsync(session);
         return session;
@@ -58,17 +58,29 @@ public class DialogueService(IDialogueStore store, IEnumerable<IAiProvider> prov
         return (check, await course.ShowAsync(session, next), $"{next}", next >= CourseRunner.Steps(session).Length);
     }
 
-    /// <summary>Первый вопрос составляет AI. Если он не ответил, прежнее занятие остаётся открытым.</summary>
-    async Task<Session> StartLessonAsync(string sceneId, string providerId)
+    /// <summary>Первый вопрос урока или первую реплику своей сцены составляет AI. Если он не ответил, прежнее занятие остаётся открытым.</summary>
+    async Task<Session> StartLessonAsync(string sceneId, string providerId, Voice? voice)
     {
-        var provider = Provider(providerId); var session = new Session { SceneId = sceneId, ProviderId = provider.Id, LineId = "1", Status = SessionStatus.Abandoned, StartedAt = Now };
+        var provider = Provider(providerId); var session = new Session { SceneId = sceneId, ProviderId = provider.Id, LineId = "1", Status = SessionStatus.Abandoned, StartedAt = Now, Voice = voice?.Id, Gender = voice?.Gender };
         await store.AddSessionAsync(session);
-        var question = await QuestionAsync(provider, session, 1, default); question.SessionId = session.Id;
+        var question = Scenes.Find(sceneId).IsFree ? await OpenAsync(provider, session, default) : await QuestionAsync(provider, session, 1, default); question.SessionId = session.Id;
         if (await store.FindActiveAsync() is { } old) await EndAsync(old, SessionStatus.Abandoned);
         await store.AddTurnAsync(question); session.Turns.Add(question);
         session.Status = SessionStatus.Active; await store.UpdateSessionAsync(session);
         return session;
     }
+
+    async Task<Turn> OpenAsync(IAiProvider provider, Session session, CancellationToken ct)
+    {
+        var r = Prompts.Parse<Opening>(await AskAsync(provider, session, Prompts.Open(Scenes.Find(session.SceneId), session.Gender), ct));
+        if (string.IsNullOrWhiteSpace(r.ReplyJa) || string.IsNullOrWhiteSpace(r.ReplyKana)) throw new AiException(AiError.BadResponse, "AI прислал пустую реплику. Попробуйте ещё раз.");
+        return new() { Role = TurnRole.Partner, Ja = Plain(r.ReplyJa), Kana = Reading(r.ReplyJa, r.ReplyKana), Ru = r.ReplyRu, HintKana = Empty(r.HintKana), HintRu = Empty(r.HintRu), CreatedAt = Now };
+    }
+
+    // Убираем пробелы и чтение в скобках: 生活（せいかつ）.
+    static string Plain(string s) => Regex.Replace(s, @"\s|(?<=[一-龯])[(（][ぁ-ゖー]+[)）]", "");
+    /// <summary>Модель ошибается в чтении (昼ごはん → ちゅうごはん). При расхождении верим словарю, а от модели берём только пробелы между словами.</summary>
+    string Reading(string ja, string model) { var read = kana.Read(Plain(ja)); return KanaText.Key(read) == KanaText.Key(model) ? model : read; }
 
     async Task<Turn> QuestionAsync(IAiProvider provider, Session session, int number, CancellationToken ct)
     {
@@ -79,12 +91,8 @@ public class DialogueService(IDialogueStore store, IEnumerable<IAiProvider> prov
         var q = Prompts.Parse<LessonQuestion>(await AskAsync(provider, session, Prompts.Question(f, words, [.. session.Turns.Where(t => t.Role == TurnRole.Partner).Select(t => t.Kana)]), ct));
         if (string.IsNullOrWhiteSpace(q.QuestionJa) || string.IsNullOrWhiteSpace(q.QuestionKana)) throw new AiException(AiError.BadResponse, "AI прислал пустой вопрос. Попробуйте ещё раз.");
         var sample = Regex.Replace(f.Text.Replace('\n', ' '), @"^\s*\d{1,2}\s*[.．)）]\s*", "");
-        return new() { Role = TurnRole.Partner, Ja = Plain(q.QuestionJa), Kana = Kana(q.QuestionJa, q.QuestionKana), Ru = q.QuestionRu, HintKana = Empty(Kana(q.HintJa, q.HintKana)), HintRu = q.HintRu, Source = f.Reference, SourcePage = f.PdfPage,
-            Task = $"Ответьте о себе полной фразой, с той же грамматикой, что в образце.\nОбразец из учебника: {sample}\nЧтение: {Kana(sample, q.SampleKana)}\n{LessonPractice.Translation}{q.SampleRu.ReplaceLineEndings(" ")}", CreatedAt = Now };
-        // Убираем пробелы и чтение в скобках: 生活（せいかつ）.
-        static string Plain(string s) => Regex.Replace(s, @"\s|(?<=[一-龯])[(（][ぁ-ゖー]+[)）]", "");
-        // Модель ошибается в чтении (昼ごはん → ちゅうごはん). При расхождении верим словарю, а от модели берём только пробелы между словами.
-        string Kana(string ja, string model) { var read = kana.Read(Plain(ja)); return KanaText.Key(read) == KanaText.Key(model) ? model : read; }
+        return new() { Role = TurnRole.Partner, Ja = Plain(q.QuestionJa), Kana = Reading(q.QuestionJa, q.QuestionKana), Ru = q.QuestionRu, HintKana = Empty(Reading(q.HintJa, q.HintKana)), HintRu = q.HintRu, Source = f.Reference, SourcePage = f.PdfPage,
+            Task = $"Ответьте о себе полной фразой, с той же грамматикой, что в образце.\nОбразец из учебника: {sample}\nЧтение: {Reading(sample, q.SampleKana)}\n{LessonPractice.Translation}{q.SampleRu.ReplaceLineEndings(" ")}", CreatedAt = Now };
     }
 
     async Task<(Assessment, Turn, string Line, bool Finished)> LessonAsync(IAiProvider provider, Session session, Scene scene, Turn learner, CancellationToken ct)
@@ -143,7 +151,7 @@ public class DialogueService(IDialogueStore store, IEnumerable<IAiProvider> prov
     {
         var provider = Provider(session.ProviderId);
         var scene = Scenes.Find(session.SceneId);
-        var (check, reply, line, finished) = session.Plan is not null ? await CourseAsync(provider, session, learner, ct) : LessonPractice.Lesson(session.SceneId) is not null ? await LessonAsync(provider, session, scene, learner, ct) : provider.IsCloud ? await FreeAsync(provider, session, scene, learner, ct) : await GuidedAsync(provider, session, scene, learner, ct);
+        var (check, reply, line, finished) = session.Plan is not null ? await CourseAsync(provider, session, learner, ct) : LessonPractice.Lesson(session.SceneId) is not null ? await LessonAsync(provider, session, scene, learner, ct) : provider.IsCloud || scene.IsFree ? await FreeAsync(provider, session, scene, learner, ct) : await GuidedAsync(provider, session, scene, learner, ct);
         ct.ThrowIfCancellationRequested();
         reply.SessionId = session.Id;
 
@@ -183,9 +191,9 @@ public class DialogueService(IDialogueStore store, IEnumerable<IAiProvider> prov
 
     async Task<(Assessment, Turn, string Line, bool Finished)> FreeAsync(IAiProvider provider, Session session, Scene scene, Turn learner, CancellationToken ct)
     {
-        var r = Prompts.Parse<FreeReply>(await AskAsync(provider, session, Prompts.Free(scene, session.Turns.Where(t => t != learner && !t.Retried), learner.Kana, memory is null ? null : await memory.LoadAsync()), ct));
+        var r = Prompts.Parse<FreeReply>(await AskAsync(provider, session, Prompts.Free(scene, session.Turns.Where(t => t != learner && !t.Retried), learner.Kana, memory is null ? null : await memory.LoadAsync(), session.Gender), ct));
         if (r.ReplyJa.Length == 0 || r.ReplyKana.Length == 0) throw new AiException(AiError.BadResponse, "AI прислал пустую реплику. Нажмите «Повторить».");
-        var reply = new Turn { SessionId = session.Id, Role = TurnRole.Partner, Ja = r.ReplyJa, Kana = r.ReplyKana, Ru = r.ReplyRu, HintKana = r.Finished ? null : Empty(r.HintKana), HintRu = r.Finished ? null : Empty(r.HintRu), CreatedAt = Now };
+        var reply = new Turn { SessionId = session.Id, Role = TurnRole.Partner, Ja = Plain(r.ReplyJa), Kana = Reading(r.ReplyJa, r.ReplyKana), Ru = r.ReplyRu, HintKana = r.Finished ? null : Empty(r.HintKana), HintRu = r.Finished ? null : Empty(r.HintRu), CreatedAt = Now };
         return (Guard(learner.Kana, new(r.Verdict, r.Recommended, r.ExplanationRu)), reply, session.LineId, r.Finished);
     }
 

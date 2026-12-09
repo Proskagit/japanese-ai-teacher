@@ -11,7 +11,9 @@ public class VoicevoxSpeech(HttpClient http) : ITextToSpeech
     public async Task<IReadOnlyList<Voice>> GetVoicesAsync(CancellationToken ct)
     {
         var list = await Try(() => http.GetFromJsonAsync<JsonArray>("speakers", ct), ct);
-        return [.. list!.SelectMany(s => s!["styles"]!.AsArray().Where(v => ((string?)v!["type"] ?? "talk").EndsWith("talk")).Select(v => new Voice((int)v!["id"]!, VoiceNames.Title((string)s["name"]!, (string)v["name"]!), $"VOICEVOX:{s["name"]}")))];
+        // Один голос на персонажа, обычной речью. Настроение пока не выбираем.
+        return [.. list!.Select(s => (Name: (string)s!["name"]!, Styles: s["styles"]!.AsArray().Where(v => ((string?)v!["type"] ?? "talk").EndsWith("talk")).ToList())).Where(s => s.Styles.Count > 0)
+            .Select(s => new Voice((int)(s.Styles.FirstOrDefault(v => (string?)v!["name"] is "ノーマル" or "ふつう") ?? s.Styles[0])!["id"]!, VoiceNames.Title(s.Name), $"VOICEVOX:{s.Name}", PartnerVoices.GenderOf(s.Name)))];
     }
 
     public Task<AudioClip> SynthesizeAsync(string text, int voice, double speed, CancellationToken ct) => Try(async () =>

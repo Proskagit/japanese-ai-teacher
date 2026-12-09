@@ -12,18 +12,19 @@ using Microsoft.Extensions.Logging;
 namespace JapaneseCompanion.Desktop.ViewModels;
 
 public partial class MainViewModel(DialogueService dialogue, IDialogueStore store, VoiceInput voice, IAudioRecorder recorder, ITextToSpeech tts, IAudioPlayer player,
-    AppSettings settings, SettingsViewModel settingsView, IEngines engines, WordLookup words, LearningMemory memory, TextbookViewModel textbook, CourseRunner course, ILogger<MainViewModel> log) : ObservableObject
+    AppSettings settings, SettingsViewModel settingsView, IEngines engines, WordLookup words, LearningMemory memory, TextbookViewModel textbook, CourseRunner course, ICustomSceneStore customScenes, ILogger<MainViewModel> log) : ObservableObject
 {
     static readonly TimeSpan MaxRecording = TimeSpan.FromSeconds(30);
     public const int MaxInput = 200;
     readonly Dictionary<(string Text, int Voice, double Speed), AudioClip> sounds = [];
-    Session? current;
+    Session? current, shown;
     string? rawAsr;
     CancellationTokenSource? playing, answering, recording, translating;
 
     public SettingsViewModel Settings => settingsView;
     public TextbookViewModel Textbook => textbook;
-    public IReadOnlyList<Scene> SceneList => Scenes.All;
+    /// <summary>Готовые сцены, затем свои.</summary>
+    public ObservableCollection<Scene> SceneList { get; } = [.. Scenes.All];
     public ObservableCollection<TurnViewModel> Turns { get; } = [];
     public ObservableCollection<HistoryItem> History { get; } = [];
     public ObservableCollection<EngineViewModel> Engines { get; } = [];
@@ -38,6 +39,15 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend), nameof(CanRecord), nameof(CanStart))] public partial bool IsRecognizing { get; set; }
     [ObservableProperty] public partial bool ShowSettings { get; set; }
     [ObservableProperty] public partial bool ShowTextbook { get; set; }
+    [ObservableProperty] public partial bool ShowSceneForm { get; set; }
+    /// <summary>Своя сцена, которую правят. null — новая.</summary>
+    string? editing;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSaveScene))] public partial string SceneTitle { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSaveScene))] public partial string ScenePartner { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSaveScene))] public partial string SceneGoal { get; set; } = "";
+    public bool CanSaveScene => SceneTitle.Trim().Length > 0 && ScenePartner.Trim().Length > 0 && SceneGoal.Trim().Length > 0;
+    public string SceneFormTitle => editing is null ? "Своя сцена" : "Изменить сцену";
+    public string SaveSceneText => editing is null ? "Сохранить и начать" : "Сохранить";
     [ObservableProperty] public partial ProgressViewModel? Progress { get; set; }
     /// <summary>Открыто старое занятие: только чтение.</summary>
     [ObservableProperty] public partial bool IsHistory { get; set; }
@@ -64,14 +74,14 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
 
     public async Task InitializeAsync()
     {
-        await LoadHistoryAsync();
+        await LoadScenesAsync(); await LoadHistoryAsync();
         if (await store.FindActiveAsync() is { } s)
         {
             Show(s, true);
             Message = HasPending ? "Занятие восстановлено. На последнюю фразу ещё нет ответа: нажмите «Повторить»." : "Занятие восстановлено, можно продолжать.";
         }
         if (settingsView.Backup.Notice is { } notice) Message = notice + (Message is null ? "" : "\n" + Message);
-        settingsView.Sync.Received += async () => { await LoadHistoryAsync(); if (Progress is not null) Progress = await ProgressAsync(); };
+        settingsView.Sync.Received += async () => { await LoadScenesAsync(); await LoadHistoryAsync(); if (Progress is not null) Progress = await ProgressAsync(); };
         _ = CopyProgressAsync();
         await StartEnginesAsync();
     }
@@ -93,7 +103,7 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
             if (ui is null || SynchronizationContext.Current == ui) Apply(); else ui.Post(_ => Apply(), null);
         }
         await engines.StartAsync(Report, default);
-        try { await settingsView.LoadVoicesAsync(); } catch (SpeechException e) { log.LogWarning(e, "Список голосов"); Message = e.Message; }
+        try { await settingsView.LoadVoicesAsync(); OnPropertyChanged(nameof(Credit)); } catch (SpeechException e) { log.LogWarning(e, "Список голосов"); Message = e.Message; }
     }
 
     async Task LoadHistoryAsync() { var list = await store.RecentAsync(30); History.Clear(); foreach (var s in list) History.Add(new(s)); }
@@ -102,6 +112,7 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     {
         var scene = Scenes.Find(s.SceneId);
         if (live) current = s;
+        shown = s; OnPropertyChanged(nameof(Credit));
         IsHistory = !live; Title = scene.Title; Goal = live ? scene.Goal : $"Занятие {s.StartedAt.ToLocalTime():dd.MM.yyyy HH:mm}"; UsesCloud = dialogue.Provider(s.ProviderId).IsCloud;
         Turns.Clear(); foreach (var t in s.Turns) Turns.Add(new(t, this, live));
         Changed();
@@ -119,7 +130,7 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
         if (!CanStart) return;
         StopAudio(); Message = null; CloseScreens(); ClearInput(); IsBusy = true;
         Session started;
-        try { started = await dialogue.StartAsync(scene.Id, settingsView.ProviderId); }
+        try { started = await dialogue.StartAsync(scene.Id, settingsView.ProviderId, PickVoice()); }
         catch (AiException e) { log.LogWarning(e, "Начало занятия: {Kind}", e.Kind); Message = e.Message; return; }
         finally { IsBusy = false; }
         Show(started, true);
@@ -139,7 +150,7 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     void BackToCurrent()
     {
         if (current is not null) { Show(current, true); return; }
-        Turns.Clear(); IsHistory = false; Title = "Выберите сцену слева"; Goal = null; Changed();
+        Turns.Clear(); IsHistory = false; Title = "Выберите сцену слева"; Goal = null; shown = null; OnPropertyChanged(nameof(Credit)); Changed();
     }
 
     [RelayCommand] void ToggleSettings() { bool open = !ShowSettings; CloseScreens(); ShowSettings = open; if (ShowSettings) { settingsView.RefreshMicrophones(); settingsView.Backup.Refresh(); } }
@@ -164,7 +175,34 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     }
 
     [RelayCommand] Task GiveUpAsync(TurnViewModel t) { if (!CanGiveUp(t.Turn) || !CanRecord || IsRecording) return Task.CompletedTask; rawAsr = null; Input = CourseRunner.GiveUp; return SendAsync(); }
-    void CloseScreens() { ShowSettings = ShowTextbook = false; Progress = null; }
+    void CloseScreens() { ShowSettings = ShowTextbook = ShowSceneForm = false; Progress = null; }
+
+    async Task LoadScenesAsync()
+    {
+        var mine = await customScenes.ListAsync(); CustomScenes.Set(mine);
+        SceneList.Clear(); foreach (var s in Scenes.All.Concat(mine.Select(m => m.ToScene()))) SceneList.Add(s);
+    }
+
+    [RelayCommand] void NewScene() { CloseScreens(); editing = null; SceneTitle = ScenePartner = SceneGoal = ""; OnPropertyChanged(nameof(SceneFormTitle)); OnPropertyChanged(nameof(SaveSceneText)); ShowSceneForm = true; }
+    [RelayCommand] void EditScene(Scene s) { if (!s.IsFree) return; CloseScreens(); editing = s.Id; (SceneTitle, ScenePartner, SceneGoal) = (s.Title, s.Partner, s.Goal); OnPropertyChanged(nameof(SceneFormTitle)); OnPropertyChanged(nameof(SaveSceneText)); ShowSceneForm = true; }
+    [RelayCommand] void CancelScene() => ShowSceneForm = false;
+
+    [RelayCommand]
+    async Task SaveSceneAsync()
+    {
+        if (!CanSaveScene) return;
+        static string Cut(string s, int max) { s = s.Trim().ReplaceLineEndings(" "); return s.Length > max ? s[..max] : s; }
+        var scene = new CustomScene { Id = editing ?? CustomScene.NewId(), Title = Cut(SceneTitle, CustomScene.MaxTitle), Partner = Cut(ScenePartner, CustomScene.MaxPartner), Goal = Cut(SceneGoal, CustomScene.MaxGoal) };
+        await customScenes.SaveAsync(scene); await LoadScenesAsync(); ShowSceneForm = false;
+        if (editing is null) await StartSceneAsync(scene.ToScene());
+    }
+
+    [RelayCommand]
+    async Task DeleteSceneAsync(Scene s)
+    {
+        if (!s.IsFree) return;
+        await customScenes.DeleteAsync(s.Id); await LoadScenesAsync(); Message = $"Сцена «{s.Title}» удалена. Занятия по ней остались в истории.";
+    }
     [RelayCommand] async Task DeleteWordAsync(WordItem w) { await memory.DeleteWordAsync(w.State.Word); Progress = await ProgressAsync(); }
     [RelayCommand] async Task DisputeAsync(TurnViewModel t) { await memory.SetDisputedAsync(t.Turn, !t.Turn.Disputed); t.Refresh(); }
     [RelayCommand] void ToggleHint(TurnViewModel t) => t.ShowHint = !t.ShowHint;
@@ -289,17 +327,30 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     [RelayCommand(AllowConcurrentExecutions = true)] Task PlayHintAsync(TurnViewModel t) => SpeakAsync(t.Turn.HintKana!, 1);
     [RelayCommand(AllowConcurrentExecutions = true)] Task PlayRecommendedAsync(TurnViewModel t) => SpeakAsync(t.Turn.Recommended!, 1);
     [RelayCommand(AllowConcurrentExecutions = true)]
-    Task PreviewVoiceAsync() { settingsView.VoiceMessage = null; return SpeakAsync("はじめまして。どうぞよろしくお願いします。", 1, onError: m => settingsView.VoiceMessage = m); }
+    Task PreviewVoiceAsync()
+    {
+        var v = settingsView.Voice?.Id == PartnerVoices.Rotate ? PartnerVoices.Next(settingsView.Real, null, Random.Shared) : settingsView.Voice;
+        settingsView.VoiceMessage = settingsView.Voice?.Id == PartnerVoices.Rotate && v is not null ? $"Например, {v.Title}." : null;
+        return SpeakAsync("はじめまして。どうぞよろしくお願いします。", 1, onError: m => settingsView.VoiceMessage = m, voice: v?.Id);
+    }
+
+    /// <summary>Чтобы не было однообразно, у каждого занятия свой голос: мужской и женский по очереди.</summary>
+    Voice? PickVoice() => settings.Voice != PartnerVoices.Rotate ? settingsView.Real.FirstOrDefault(v => v.Id == settings.Voice)
+        : PartnerVoices.Next(settingsView.Real, current?.Voice ?? History.FirstOrDefault()?.Session.Voice, Random.Shared);
+    /// <summary>Открытое занятие звучит своим голосом, даже если в настройках выбран другой.</summary>
+    int VoiceId => shown?.Voice ?? (settings.Voice != PartnerVoices.Rotate ? settings.Voice : settingsView.Real.FirstOrDefault()?.Id ?? 2);
+    /// <summary>Условие VOICEVOX: указывать, чей голос звучит.</summary>
+    public string? Credit => settingsView.Real.FirstOrDefault(v => v.Id == VoiceId) is { } v ? $"Голос: {v.Credit}" : null;
     [RelayCommand] void StopAudio() => playing?.Cancel();
 
-    async Task SpeakAsync(string text, double factor, Stopwatch? sinceSend = null, Action<string>? onError = null)
+    async Task SpeakAsync(string text, double factor, Stopwatch? sinceSend = null, Action<string>? onError = null, int? voice = null)
     {
         if (IsRecording) return;
         StopAudio(); if (text.Length == 0) return;
         using var cts = playing = new CancellationTokenSource();
         try
         {
-            var key = (text, settings.Voice, Math.Max(0.5, settings.Speed * factor));
+            var key = (Text: text, Voice: voice ?? VoiceId, Speed: Math.Max(0.5, settings.Speed * factor));
             if (!sounds.TryGetValue(key, out var clip)) { clip = await tts.SynthesizeAsync(text, key.Voice, key.Item3, cts.Token); if (sounds.Count > 100) sounds.Clear(); sounds[key] = clip; }
             if (sinceSend is not null) log.LogInformation("От отправки до озвучки {Milliseconds} мс", sinceSend.ElapsedMilliseconds);
             await player.PlayAsync(clip, cts.Token);

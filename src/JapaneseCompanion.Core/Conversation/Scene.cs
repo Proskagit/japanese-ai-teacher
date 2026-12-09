@@ -25,5 +25,7 @@ public record Aside(string Id, string Cue, Phrase Answer);
 public record Scene(string Id, string Title, string Goal, string Partner, Line[] Lines, Aside[] Asides)
 {
     public Line First => Lines[0];
+    /// <summary>Своя сцена ученика: без подготовленных реплик, разговор свободный.</summary>
+    public bool IsFree => Id.StartsWith(CustomScene.Prefix);
     public Line Find(string id) => Lines.First(l => l.Id == id);
 }

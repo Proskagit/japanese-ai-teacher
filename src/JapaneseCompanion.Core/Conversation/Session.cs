@@ -15,6 +15,9 @@ public class Session
     /// <summary>Шаги занятия по курсу через «|»; LineId тогда — номер шага. null у сцен.</summary>
     public string? Plan { get; set; }
     public SessionStatus Status { get; set; }
+    /// <summary>Голос собеседника в этом занятии. null — выбранный в настройках.</summary>
+    public int? Voice { get; set; }
+    public Speech.Gender? Gender { get; set; }
     public DateTime StartedAt { get; set; }
     public DateTime? EndedAt { get; set; }
     public List<Turn> Turns { get; set; } = [];

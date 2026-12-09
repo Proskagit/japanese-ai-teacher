@@ -68,7 +68,7 @@ public class App : Application
             .AddSingleton<ITextToSpeech>(s => new VoicevoxSpeech(s.GetRequiredService<LocalHttp>().Voicevox))
             .AddSingleton<IKanaReader, KanaReader>()
             .AddSingleton<ITextbookStore, TextbookStore>().AddSingleton<IPageOcr>(new NdlOcr(Path.Combine(paths.Engines, "ndlocr"))).AddSingleton<TextbookImporter>().AddSingleton<TextbookViewModel>()
-            .AddSingleton<IReviewStore, ReviewStore>().AddSingleton<CourseRunner>().AddSingleton<VoiceInput>().AddSingleton<WordLookup>().AddSingleton<DialogueService>().AddSingleton<IEngines, LocalEngines>()
+            .AddSingleton<IReviewStore, ReviewStore>().AddSingleton<ICustomSceneStore, CustomSceneStore>().AddSingleton<CourseRunner>().AddSingleton<VoiceInput>().AddSingleton<WordLookup>().AddSingleton<DialogueService>().AddSingleton<IEngines, LocalEngines>()
             .AddSingleton<ProgressBackup>().AddSingleton<BackupViewModel>().AddSingleton<ProgressSync>().AddSingleton(s => new YandexDisk(new HttpClient { Timeout = TimeSpan.FromSeconds(100) }, s.GetRequiredService<ISecretStore>(), s.GetRequiredService<ProgressSync>(), YandexClient)).AddSingleton<SyncViewModel>().AddSingleton<SettingsViewModel>().AddSingleton<MainViewModel>()
             .BuildServiceProvider();
     }

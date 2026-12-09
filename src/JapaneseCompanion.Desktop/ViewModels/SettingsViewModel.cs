@@ -39,16 +39,18 @@ public partial class SettingsViewModel : ObservableObject
     public async Task LoadVoicesAsync()
     {
         var voices = await tts.GetVoicesAsync(default); int wanted = settings.Voice;
-        Voices.Clear(); foreach (var v in voices) Voices.Add(v);
-        Voice = voices.FirstOrDefault(v => v.Id == wanted) ?? voices.FirstOrDefault();
+        Voices.Clear(); Voices.Add(Rotation); foreach (var v in voices.OrderBy(v => v.Gender is null).ThenBy(v => v.Gender).ThenBy(v => v.Title)) Voices.Add(v);
+        Voice = Voices.FirstOrDefault(v => v.Id == wanted) ?? Rotation;
     }
 
     [ObservableProperty] public partial string? Microphone { get; set; }
     /// <summary>Запоминаем только выбор ученика: отключённый на время микрофон не забывается.</summary>
     partial void OnMicrophoneChanged(string? oldValue, string? newValue) { if (newValue is not null && oldValue is not null && Microphones.Contains(oldValue)) settings.Microphone = newValue; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Credit))] public partial Voice? Voice { get; set; }
+    public static readonly Voice Rotation = new(PartnerVoices.Rotate, "Разные: женские и мужские по очереди", "");
+    /// <summary>Голоса, которые может выбрать смена.</summary>
+    public IReadOnlyList<Voice> Real => [.. Voices.Where(v => v.Id != PartnerVoices.Rotate)];
+    [ObservableProperty] public partial Voice? Voice { get; set; }
     partial void OnVoiceChanged(Voice? value) { if (value is not null) settings.Voice = value.Id; }
-    public string? Credit => Voice is { } v ? $"Голос: {v.Credit}" : null;
 
     public double Speed { get => settings.Speed; set { settings.Speed = value; OnPropertyChanged(); OnPropertyChanged(nameof(SpeedText)); } }
     public string SpeedText => $"Скорость речи: {settings.Speed:0.00}";

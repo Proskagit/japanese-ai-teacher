@@ -17,6 +17,18 @@ public class DialogueTests : IDisposable
     }
 
     [Fact]
+    public async Task Own_scene_is_free_dialogue_even_with_local_model()
+    {
+        var scene = new CustomScene { Id = CustomScene.NewId(), Title = "Баня", Partner = "банщик", Goal = "попариться" }; CustomScenes.Set([scene]);
+        var ai = new FakeAi(false).Text("""{"replyJa":"いらっしゃいませ。昼ごはんは食べましたか。","replyKana":"いらっしゃいませ。ちゅうごはんは たべましたか。","replyRu":"Добро пожаловать.","hintKana":"はい","hintRu":"да"}""", Free);
+        var d = db.Service(ai); var s = await d.StartAsync(scene.Id, "fake", new(11, "Kurono Takehiro", "", JapaneseCompanion.Core.Speech.Gender.Male));
+        Assert.Equal(SessionStatus.Active, s.Status); Assert.Equal(11, s.Voice); Assert.Contains("ひるごはん", s.Turns[0].Kana.Replace(" ", "")); Assert.Contains("Ты мужчина", ai.Requests[0].Input); Assert.Contains("банщик", ai.Requests[0].Input);
+        var t = await d.AddLearnerTurnAsync(s, "はい", null); var reply = await d.AnswerAsync(s, t, default); Assert.Equal("dialogue", ai.Requests[1].Name); Assert.Contains("Ты мужчина", ai.Requests[1].Input); Assert.Equal("はい。", reply.Kana);
+        Assert.Equal("Баня", (await db.Store.GetAsync(s.Id)) is { } saved ? Scenes.Find(saved.SceneId).Title : null);
+        CustomScenes.Set([]); Assert.Equal("Своя сцена", Scenes.Find(scene.Id).Title);
+    }
+
+    [Fact]
     public async Task Reply_moves_scene_and_is_saved()
     {
         var (s, _, reply) = await Say(new FakeAi(false).Text(Ok), "ふたりです");

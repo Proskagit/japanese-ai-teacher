@@ -13,7 +13,9 @@ public class SyncMark
     public bool On { get; set; }
     public DateTime At { get; set; }
 
-    const string WordPrefix = "word:", TurnPrefix = "turn:";
+    const string WordPrefix = "word:", TurnPrefix = "turn:", ScenePrefix = "scene:";
+    public static string Scene(string id) => ScenePrefix + id;
+    public string? SceneId => Key.StartsWith(ScenePrefix, StringComparison.Ordinal) ? Key[ScenePrefix.Length..] : null;
     public static string Word(string key) => WordPrefix + key;
     /// <summary>Номера реплик на устройствах разные, время ответа одно.</summary>
     public static string Turn(DateTime createdAt) => TurnPrefix + createdAt.Ticks;
@@ -87,6 +89,14 @@ public class ProgressSync(AppDbFactory factory)
             bool kept = words.TryGetValue(key, out var w) && w.LastLookupAt > m.At; if (w is not null && !kept) to.Remove(w);
             if (!kept && cards.TryGetValue(key, out var c) && (c.LastAt is null || c.LastAt <= m.At)) to.Remove(c);
         }
+        // Свои сцены: берём более позднюю правку, удалённая не возвращается.
+        var scenes = to.CustomScenes.ToDictionary(s => s.Id);
+        foreach (var s in from.CustomScenes.AsNoTracking().ToList())
+        {
+            if (marks.TryGetValue(SyncMark.Scene(s.Id), out var gone) && gone.At >= s.UpdatedAt) continue;
+            if (!scenes.TryGetValue(s.Id, out var mine)) { to.Add(s); scenes[s.Id] = s; } else if (s.UpdatedAt > mine.UpdatedAt) to.Entry(mine).CurrentValues.SetValues(s);
+        }
+        foreach (var m in news) if (m.SceneId is { } id && scenes.TryGetValue(id, out var s) && s.UpdatedAt <= m.At) to.Remove(s);
         to.SaveChanges();
         foreach (var m in marks.Values) if (m.TurnTime is { } time) to.Turns.Where(t => t.CreatedAt == time && t.Role == TurnRole.Learner && t.Disputed != m.On).ExecuteUpdate(s => s.SetProperty(t => t.Disputed, m.On));
         return changed;

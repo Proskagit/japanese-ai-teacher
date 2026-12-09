@@ -17,7 +17,7 @@ public partial class SyncViewModel(YandexDisk disk, ILogger<SyncViewModel> log) 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanConnect))] public partial bool IsWaiting { get; set; }
     [ObservableProperty] public partial string Code { get; set; } = "";
     [ObservableProperty] public partial string? Message { get; set; }
-    /// <summary>С других устройств пришли занятия.</summary>
+    /// <summary>Синхронизация прошла: могли прийти занятия и свои сцены.</summary>
     public event Action? Received;
 
     void Changed() { OnPropertyChanged(nameof(IsConnected)); OnPropertyChanged(nameof(CanConnect)); }
@@ -45,7 +45,7 @@ public partial class SyncViewModel(YandexDisk disk, ILogger<SyncViewModel> log) 
         if (!IsAvailable || !IsConnected) return null;
         try
         {
-            var r = await disk.SyncAsync(default); if (r.Sessions > 0) Received?.Invoke();
+            var r = await disk.SyncAsync(default); Received?.Invoke();
             Message = $"Синхронизировано в {DateTime.Now:HH:mm}." + (r.Sessions > 0 ? $" Занятий с других устройств: {r.Sessions}." : "") + (r.Problem is null ? "" : "\n" + r.Problem); return r.Problem;
         }
         catch (BackupException e) { log.LogWarning(e, "Синхронизация"); Changed(); return Message = e.Message; }

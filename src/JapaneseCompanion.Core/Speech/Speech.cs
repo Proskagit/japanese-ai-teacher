@@ -15,7 +15,7 @@ public record AudioClip(byte[] Pcm, int SampleRate)
 /// <param name="Raw">Как услышала модель.</param>
 /// <param name="Kana">То же каной, для поля ввода.</param>
 public record Transcript(string Raw, string Kana);
-public record Voice(int Id, string Title, string Credit);
+public record Voice(int Id, string Title, string Credit, Gender? Gender = null);
 
 public interface ISpeechToText { Task<string> TranscribeAsync(AudioClip audio, CancellationToken ct); }
 public interface ITextToSpeech

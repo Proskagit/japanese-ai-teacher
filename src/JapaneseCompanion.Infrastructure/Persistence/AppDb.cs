@@ -19,6 +19,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Fragment> Fragments => Set<Fragment>();
     public DbSet<TextbookWord> TextbookWords => Set<TextbookWord>();
     public DbSet<ReviewCard> Cards => Set<ReviewCard>();
+    public DbSet<CustomScene> CustomScenes => Set<CustomScene>();
     public DbSet<SyncMark> Marks => Set<SyncMark>();
     public DbSet<Setting> Settings => Set<Setting>();
 
@@ -28,6 +29,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         c.Properties<TurnRole>().HaveConversion<string>();
         c.Properties<TurnStatus>().HaveConversion<string>();
         c.Properties<FragmentStatus>().HaveConversion<string>();
+        c.Properties<Core.Speech.Gender>().HaveConversion<string>();
         c.Properties<DateTime>().HaveConversion<UtcConverter>();
     }
 
@@ -41,7 +43,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<TextbookFile>().ToTable("textbook");
         m.Entity<Fragment>(e => { e.ToTable("fragment"); e.HasOne<TextbookFile>().WithMany().HasForeignKey(f => f.TextbookId); e.HasIndex(f => f.Lesson); e.Ignore(f => f.Page); e.Ignore(f => f.Reference); });
         m.Entity<TextbookWord>(e => { e.ToTable("textbook_word"); e.HasOne<TextbookFile>().WithMany().HasForeignKey(w => w.TextbookId); e.HasIndex(w => w.Lesson); });
-        m.Entity<SyncMark>(e => { e.ToTable("sync_mark"); e.HasKey(s => s.Key); e.Ignore(s => s.WordKey); e.Ignore(s => s.TurnTime); });
+        m.Entity<CustomScene>(e => { e.ToTable("custom_scene"); e.HasKey(s => s.Id); });
+        m.Entity<SyncMark>(e => { e.ToTable("sync_mark"); e.HasKey(s => s.Key); e.Ignore(s => s.WordKey); e.Ignore(s => s.TurnTime); e.Ignore(s => s.SceneId); });
         m.Entity<Setting>(e => { e.ToTable("setting"); e.HasKey(s => s.Key); });
     }
 

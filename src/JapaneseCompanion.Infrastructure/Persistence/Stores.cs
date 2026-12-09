@@ -94,3 +94,22 @@ public class SettingStore(AppDbFactory factory)
         db.SaveChanges();
     }
 }
+
+public class CustomSceneStore(AppDbFactory factory, TimeProvider time) : ICustomSceneStore
+{
+    public async Task<IReadOnlyList<CustomScene>> ListAsync() { await using var db = factory.CreateDbContext(); return await db.CustomScenes.AsNoTracking().OrderBy(s => s.Title).ToListAsync(); }
+
+    public async Task SaveAsync(CustomScene scene)
+    {
+        await using var db = factory.CreateDbContext(); scene.UpdatedAt = time.GetUtcNow().UtcDateTime;
+        db.Entry(scene).State = await db.CustomScenes.AnyAsync(s => s.Id == scene.Id) ? EntityState.Modified : EntityState.Added; await db.SaveChangesAsync();
+    }
+
+    /// <summary>Занятия по сцене остаются в истории.</summary>
+    public async Task DeleteAsync(string id)
+    {
+        await using var db = factory.CreateDbContext(); await using var all = await db.Database.BeginTransactionAsync();
+        SyncMark.Put(db, SyncMark.Scene(id), true, time.GetUtcNow().UtcDateTime); await db.SaveChangesAsync();
+        await db.CustomScenes.Where(s => s.Id == id).ExecuteDeleteAsync(); await all.CommitAsync();
+    }
+}

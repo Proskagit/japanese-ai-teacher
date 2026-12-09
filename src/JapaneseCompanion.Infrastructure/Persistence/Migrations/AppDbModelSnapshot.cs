@@ -67,6 +67,31 @@ namespace JapaneseCompanion.Infrastructure.Persistence.Migrations
                     b.ToTable("ai_call", (string)null);
                 });
 
+            modelBuilder.Entity("JapaneseCompanion.Core.Conversation.CustomScene", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Goal")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Partner")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("custom_scene", (string)null);
+                });
+
             modelBuilder.Entity("JapaneseCompanion.Core.Conversation.Session", b =>
                 {
                     b.Property<long>("Id")
@@ -74,6 +99,9 @@ namespace JapaneseCompanion.Infrastructure.Persistence.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Gender")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("LineId")
@@ -97,6 +125,9 @@ namespace JapaneseCompanion.Infrastructure.Persistence.Migrations
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("Voice")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 

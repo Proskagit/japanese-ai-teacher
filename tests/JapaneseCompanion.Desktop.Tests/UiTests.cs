@@ -24,17 +24,24 @@ public static class TestApp { public static AppBuilder BuildAvaloniaApp() => App
 
 class FakeTeacher : IAiProvider
 {
-    public bool Offline;
+    public bool Offline; public List<AiRequest> Requests = [];
+    bool Ask(AiRequest r) { Requests.Add(r); return Offline; }
     public string Id => OllamaProvider.ProviderId; public string Title => ""; public bool IsCloud => false;
-    public Task<AiResponse> CompleteAsync(AiRequest r, CancellationToken ct) => Offline ? throw new AiException(AiError.Unavailable, "Нет связи.")
-        : Task.FromResult(new AiResponse(r.Name == "route" ? """{"next":"seat"}""" : """{"verdict":"minor_error","recommended":"ふたりです","explanationRu":"Нужно です."}""", "m", 1, 1));
+    public Task<AiResponse> CompleteAsync(AiRequest r, CancellationToken ct) => Ask(r) ? throw new AiException(AiError.Unavailable, "Нет связи.")
+        : Task.FromResult(new AiResponse(r.Name switch
+        {
+            "route" => """{"next":"seat"}""",
+            "open" => """{"replyJa":"いらっしゃいませ。今日はどうしますか。","replyKana":"いらっしゃいませ。きょうは どう しますか。","replyRu":"Добро пожаловать. Что будем делать сегодня?","hintKana":"みじかく おねがいします。","hintRu":"Покороче, пожалуйста."}""",
+            "dialogue" => """{"verdict":"correct","recommended":"","explanationRu":"","replyJa":"はい、わかりました。","replyKana":"はい、わかりました。","replyRu":"Хорошо.","hintKana":"","hintRu":"","finished":false}""",
+            _ => """{"verdict":"minor_error","recommended":"ふたりです","explanationRu":"Нужно です."}"""
+        }, "m", 1, 1));
 }
 class FakeSound : ITextToSpeech, IAudioPlayer, IAudioRecorder, ISpeechToText, IEngines
 {
     public AudioClip Clip = new([.. Enumerable.Range(0, 32000).Select(i => (byte)(i % 2 == 0 ? 0 : 40))], 16000);
-    public List<string> Spoken = [];
-    public Task<IReadOnlyList<Voice>> GetVoicesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<Voice>>([new(2, "四国めたん (ノーマル)", "VOICEVOX:四国めたん")]);
-    public Task<AudioClip> SynthesizeAsync(string text, int voice, double speed, CancellationToken ct) { Spoken.Add(text); return Task.FromResult(Clip); }
+    public List<string> Spoken = []; public List<int> Voices = [];
+    public Task<IReadOnlyList<Voice>> GetVoicesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<Voice>>([new(2, "Shikoku Metan", "VOICEVOX:四国めたん", Gender.Female), new(11, "Kurono Takehiro", "VOICEVOX:玄野武宏", Gender.Male), new(3, "Zundamon", "VOICEVOX:ずんだもん")]);
+    public Task<AudioClip> SynthesizeAsync(string text, int voice, double speed, CancellationToken ct) { Spoken.Add(text); Voices.Add(voice); return Task.FromResult(Clip); }
     public Task PlayAsync(AudioClip clip, CancellationToken ct) => Task.CompletedTask;
     public IReadOnlyList<string> Microphones => ["Krisp Microphone", "Микрофон (fifine Microphone)"];
     public void Start(string? microphone) { }
@@ -60,7 +67,7 @@ public class UiTests : IDisposable
         var kana = new KanaReader(); var store = new DialogueStore(db); var settings = new AppSettings(new(db)); var books = new TextbookStore(db, kana);
         var course = new CourseRunner(new MemoryStore(db), new ReviewStore(db), kana, TimeProvider.System, books); var dialogue = new DialogueService(store, [teacher], kana, TimeProvider.System, null, books, course); var textbook = new TextbookViewModel(books, new(books, new JapaneseCompanion.Infrastructure.Textbook.NdlOcr(""), kana, TimeProvider.System), NullLogger<TextbookViewModel>.Instance);
         var view = new SettingsViewModel(settings, dialogue, sound, new ChatGptProvider(new(), new NoSecrets()), sound, new(new(db), settings, NullLogger<BackupViewModel>.Instance), new(new(new(), new NoSecrets(), new(db), "test"), NullLogger<SyncViewModel>.Instance), NullLogger<SettingsViewModel>.Instance);
-        var vm = new MainViewModel(dialogue, store, new VoiceInput(sound, kana), sound, sound, sound, settings, view, sound, new([teacher]), new LearningMemory(new MemoryStore(db), kana, TimeProvider.System), textbook, course, NullLogger<MainViewModel>.Instance);
+        var vm = new MainViewModel(dialogue, store, new VoiceInput(sound, kana), sound, sound, sound, settings, view, sound, new([teacher]), new LearningMemory(new MemoryStore(db), kana, TimeProvider.System), textbook, course, new CustomSceneStore(db, TimeProvider.System), NullLogger<MainViewModel>.Instance);
         var w = new MainWindow { DataContext = vm }; w.Show();
         return (w, vm);
     }
@@ -174,6 +181,29 @@ public class UiTests : IDisposable
         if (OperatingSystem.IsWindows()) using (File.OpenRead(Path.Combine(old, "companion.db"))) { AppPaths.RenameOldData(dir); Assert.Equal(old, AppPaths.DataFolder(dir)); }
         AppPaths.RenameOldData(dir); Assert.Equal(now, AppPaths.DataFolder(dir)); Assert.Equal("1", File.ReadAllText(Path.Combine(now, "companion.db"))); Assert.False(Directory.Exists(old));
         Directory.CreateDirectory(old); AppPaths.RenameOldData(dir); Assert.True(File.Exists(Path.Combine(now, "companion.db")));
+    }
+
+    [AvaloniaFact]
+    public async Task Each_session_has_its_own_voice()
+    {
+        var (w, vm) = Open(); await Until(() => vm.Settings.Voices.Count == 4); Assert.Equal(SettingsViewModel.Rotation, vm.Settings.Voice); Assert.Equal("Shikoku Metan", vm.Settings.Voices[1].Title);
+        await Cafe(vm); var first = vm.Turns[0].Turn; vm.Input = "ひとりです"; vm.SendCommand.Execute(null); await Until(() => !vm.IsBusy && vm.Turns.Count > 2); int a = sound.Voices[^1]; Assert.Contains(a, new[] { 2, 11 }); Assert.Contains(a == 2 ? "四国めたん" : "玄野武宏", vm.Credit);
+        await Cafe(vm); int b = sound.Voices[^1]; Assert.Equal(a == 2 ? 11 : 2, b);
+        vm.OpenHistoryCommand.Execute(vm.History.First(h => h.Session.Turns[0].Id == first.Id)); Assert.Contains(a == 2 ? "四国めたん" : "玄野武宏", vm.Credit); vm.BackToCurrentCommand.Execute(null); Assert.Contains(b == 2 ? "四国めたん" : "玄野武宏", vm.Credit);
+        vm.Settings.Voice = vm.Settings.Voices[3]; await Cafe(vm); Assert.Equal(3, sound.Voices[^1]); Shot(w, "voices");
+    }
+
+    [AvaloniaFact]
+    public async Task Own_scene_is_created_played_and_deleted()
+    {
+        var (w, vm) = Open(); await Until(() => vm.Engines.Count > 0); Assert.Equal(Scenes.All.Count, vm.SceneList.Count);
+        vm.NewSceneCommand.Execute(null); Assert.False(vm.CanSaveScene); vm.SceneTitle = "Парикмахерская"; vm.ScenePartner = "парикмахер"; vm.SceneGoal = "записаться на стрижку"; Shot(w, "own-scene-form");
+        vm.SaveSceneCommand.Execute(null); await Until(() => vm.Turns.Count == 1 && !vm.IsBusy); Assert.Equal("Парикмахерская", vm.Title); Assert.Contains("きょうは", vm.Turns[0].Turn.Kana);
+        Assert.Equal("open", teacher.Requests.Last().Name); Assert.Contains("парикмахер", teacher.Requests.Last().Input);
+        vm.Input = "みじかく おねがいします"; vm.SendCommand.Execute(null); await Until(() => !vm.IsBusy && vm.Turns.Count == 3); Assert.Equal("dialogue", teacher.Requests.Last().Name); Shot(w, "own-scene");
+        var scene = vm.SceneList.Last(); Assert.True(scene.IsFree); vm.EditSceneCommand.Execute(scene); Assert.Equal("Сохранить", vm.SaveSceneText); vm.SceneTitle = "Стрижка"; vm.SaveSceneCommand.Execute(null); await Until(() => vm.SceneList.Last().Title == "Стрижка");
+        vm.DeleteSceneCommand.Execute(vm.SceneList.Last()); await Until(() => vm.SceneList.Count == Scenes.All.Count); Assert.Equal("Своя сцена", vm.History[0].Title);
+        var (_, again) = Open(); await Until(() => again.Engines.Count > 0); Assert.Equal(Scenes.All.Count, again.SceneList.Count);
     }
 
     [AvaloniaFact]

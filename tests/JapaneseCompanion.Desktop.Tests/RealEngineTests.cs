@@ -19,8 +19,13 @@ public class RealEngineTests(ITestOutputHelper output)
     const string Cafe = "ふたりです=seat|いいえ、あちらがいいです=othertable|いくらですか=othertable|こうちゃをください=size|ふたつおねがいします=food|いいえ、たべません=nofood|トイレはどこですか=nofood|!うちを のみます=serve|いいえ、にかいめです=country|モスクワからきました=tomorrow|!おおさかを いきます=pay|げんきんです=bye";
     const string Station = "!おおさかを いきます=when|あしたいきます=time|じゅういちじです=who|ひとりでいきます=tickets|いくらですか=tickets|いちまいください=back|きょうかえります=platform|もういちどおねがいします=platform|はい=what|おしろをみます=bye";
     const string Meeting = "イワンです。どうぞよろしく=country|モスクワからきました=job|たなかさんは？=job|エンジニアです=wake|!はちじを おきます=weekend|ほんをよみます=japanese|がっこうでべんきょうします=eat|!パンを たべます=invite|すみません、あしたはちょっと=no";
+    const string Hotel = "イワンです=nights|よんぱくです=passport|はい、どうぞ=breakfast|いいえ、たべません=nobreakfast|ワイファイのパスワードは？=nobreakfast|!きょうとを いきます=room|はい=question|いいえ、ありません=luggage|だいじょうぶです=bye";
+    const string Restaurant = "いいえ、ありません=people|ひとりです=seat|カウンターがいいです=drink|おちゃをください=food|おすすめはなんですか=food|すしにします=often|ときどきたべます=taste|!とても おいしいでした=more|アイスクリームをください=dessert|いいですね、ください=pay|げんきんでおねがいします=bye";
+    const string Directions = "すみません、えきへいきたいです=station|いいえ、わかりません=together|きょうとへいきます=time|ちかいですか=time|よじのでんしゃです=now|はい=from|モスクワからきました=what|!ならへ しかを みました=ticket|はい、あります=has";
+    const string Pharmacy = "おなかがいたいです=when|けさからです=fever|はい、すこしあります=high|はい=allergy|いいえ=after|わかりました=pay|カードでおねがいします=rest|!はい、ホテルを やすみます=bye";
 
     [Theory(Skip = "Нужны движки: JC_REAL=1", SkipUnless = nameof(Enabled))] [InlineData("cafe", Cafe)] [InlineData("station", Station)] [InlineData("meeting", Meeting)]
+    [InlineData("hotel", Hotel)] [InlineData("restaurant", Restaurant)] [InlineData("directions", Directions)] [InlineData("pharmacy", Pharmacy)]
     public async Task Whole_scene(string scene, string script)
     {
         var dir = Directory.CreateTempSubdirectory("jc-real").FullName; var times = new List<long>(); int wrong = 0, lost = 0, misheard = 0;
@@ -46,6 +51,28 @@ public class RealEngineTests(ITestOutputHelper output)
         }
         SqliteConnection.ClearAllPools(); Directory.Delete(dir, true);
         Assert.True(times.Average() < 4000); Assert.True(wrong <= 2, $"Неверных оценок {wrong}");
+    }
+
+    /// <summary>Своя сцена с локальной Gemma: разговор свободный, реплики не пустые и с верным чтением.</summary>
+    [Theory(Skip = "Нужны движки: JC_REAL=1", SkipUnless = nameof(Enabled))] [InlineData(Gender.Female)] [InlineData(Gender.Male)]
+    public async Task Own_scene_with_local_model(Gender gender)
+    {
+        var dir = Directory.CreateTempSubdirectory("jc-real").FullName;
+        using (var services = App.Services(AppPaths.Find() with { Data = dir }))
+        {
+            await services.GetRequiredService<IEngines>().StartAsync((name, state) => Assert.NotEqual(EngineState.Failed, state), default);
+            var scene = new CustomScene { Id = CustomScene.NewId(), Title = "Парикмахерская", Partner = "парикмахер", Goal = "записаться на стрижку на завтра и сказать, как подстричь" }; CustomScenes.Set([scene]);
+            var d = services.GetRequiredService<DialogueService>(); var watch = Stopwatch.StartNew();
+            var s = await d.StartAsync(scene.Id, "ollama", new(gender == Gender.Female ? 2 : 11, "", "", gender)); output.WriteLine($"{watch.ElapsedMilliseconds} мс | {s.Turns[0].Kana} | {s.Turns[0].Ru} | подсказка: {s.Turns[0].HintKana}");
+            foreach (var text in new[] { "あした かみを きりたいです", "!じゅうじを おねがいします", "みじかく おねがいします", "いくらですか" })
+            {
+                watch.Restart(); var t = await d.AddLearnerTurnAsync(s, text.TrimStart('!'), null); var r = await d.AnswerAsync(s, t, default);
+                output.WriteLine($"{watch.ElapsedMilliseconds} мс | {text} | {t.Verdict} {t.Recommended} {t.Explanation} | {r.Kana} | {r.Ru}");
+                Assert.False(string.IsNullOrWhiteSpace(r.Kana)); Assert.All(r.Kana, c => Assert.False(c is >= '一' and <= '龯', r.Kana));
+                if (s.Status == SessionStatus.Finished) break;
+            }
+        }
+        SqliteConnection.ClearAllPools(); Directory.Delete(dir, true);
     }
 
     [Fact(Skip = "Нужны движки: JC_REAL=1", SkipUnless = nameof(Enabled))]
