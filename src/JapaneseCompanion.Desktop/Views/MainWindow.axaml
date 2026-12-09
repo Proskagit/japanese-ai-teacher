@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:JapaneseCompanion.Desktop.ViewModels" xmlns:c="using:JapaneseCompanion.Core.Conversation" xmlns:s="using:JapaneseCompanion.Core.Speech" xmlns:v="using:JapaneseCompanion.Desktop.Views" xmlns:p="using:JapaneseCompanion.Infrastructure.Persistence"
         x:Class="JapaneseCompanion.Desktop.Views.MainWindow" x:DataType="vm:MainViewModel" Title="Japanese AI Teacher" Width="1060" Height="780" MinWidth="880" MinHeight="600" WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBrush}">
-  <Window.KeyBindings><KeyBinding Gesture="F2" Command="{Binding ToggleRecordingCommand}" /><KeyBinding Gesture="Meta+R" Command="{Binding ToggleRecordingCommand}" /></Window.KeyBindings>
+  <Window.KeyBindings><KeyBinding Gesture="Ctrl+D" Command="{Binding ToggleRecordingCommand}" /><KeyBinding Gesture="Meta+D" Command="{Binding ToggleRecordingCommand}" /></Window.KeyBindings>
   <Grid ColumnDefinitions="230,*">
     <Border Background="{DynamicResource SideBrush}" Padding="14">
       <Grid RowDefinitions="Auto,*,Auto">
@@ -161,9 +161,9 @@
       </StackPanel>
 
       <StackPanel Grid.Row="3" Spacing="8" IsEnabled="{Binding CanTalk}">
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <Button x:Name="MicButton" Content="{Binding MicText}" Classes.recording="{Binding IsRecording}" IsEnabled="{Binding CanRecord}" Command="{Binding ToggleRecordingCommand}" Padding="16,10" Margin="0,0,8,0" MinWidth="136" HorizontalContentAlignment="Center" />
-          <TextBox x:Name="InputBox" Grid.Column="1" Text="{Binding Input}" FontFamily="{DynamicResource JapaneseFont}" FontSize="19" PlaceholderText="Скажите или напишите: mizu o kudasai" MaxLength="{x:Static vm:MainViewModel.MaxInput}" />
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBox x:Name="InputBox" Text="{Binding Input}" FontFamily="{DynamicResource JapaneseFont}" FontSize="19" PlaceholderText="Скажите или напишите: mizu o kudasai" MaxLength="{x:Static vm:MainViewModel.MaxInput}" />
+          <Button x:Name="MicButton" Grid.Column="1" Content="{Binding MicText}" Classes.recording="{Binding IsRecording}" IsEnabled="{Binding CanRecord}" Command="{Binding ToggleRecordingCommand}" Padding="16,10" Margin="8,0,0,0" MinWidth="136" HorizontalContentAlignment="Center" />
           <Button Grid.Column="2" Content="Отправить" Classes="accent" IsEnabled="{Binding CanSend}" Command="{Binding SendCommand}" Padding="16,10" Margin="8,0,0,0" />
         </Grid>
         <StackPanel Orientation="Horizontal" Spacing="10">

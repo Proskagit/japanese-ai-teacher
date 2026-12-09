@@ -63,8 +63,8 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     public bool CanRecord => CanTalk && !IsIntro && !IsBusy && !IsRecognizing && !HasPending;
     public bool CanSend => CanRecord && !IsRecording && !string.IsNullOrWhiteSpace(Input);
     public bool CanStart => !IsBusy && !IsRecording && !IsRecognizing;
-    /// <summary>На Mac F2 по умолчанию меняет яркость, поэтому там есть второе сочетание.</summary>
-    public static string Hotkey => OperatingSystem.IsMacOS() ? "⌘R" : "F2";
+    /// <summary>Ctrl+D на Windows, ⌘D на Mac. Не F2: её неудобно нажимать. Не ⌘R: на Mac это «обновить». Не Ctrl+Пробел: смена раскладки и IME.</summary>
+    public static string Hotkey => OperatingSystem.IsMacOS() ? "⌘D" : "Ctrl+D";
     public string MicText => (IsRecording ? "Готово" : "Говорить") + $" ({Hotkey})";
     public bool ShowRu { get => settings.ShowRu; set { settings.ShowRu = value; OnPropertyChanged(); foreach (var t in Turns) t.Refresh(); } }
     public bool ShowRomaji { get => settings.ShowRomaji; set { settings.ShowRomaji = value; OnPropertyChanged(); foreach (var t in Turns) t.Refresh(); } }

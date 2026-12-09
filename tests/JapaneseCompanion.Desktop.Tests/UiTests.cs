@@ -123,8 +123,8 @@ public class UiTests : IDisposable
     public async Task Voice_goes_to_input_for_confirmation()
     {
         var (w, vm) = Open(); await Cafe(vm); Assert.Contains("fifine", vm.Settings.Microphone);
-        w.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None); await Until(() => vm.IsRecording); Assert.False(vm.CanSend); Assert.True(w.FindControl<Button>("MicButton")!.IsEffectivelyEnabled);
-        w.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None); await Until(() => vm.Input.Length > 0);
+        w.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.Control); await Until(() => vm.IsRecording); Assert.False(vm.CanSend); Assert.True(w.FindControl<Button>("MicButton")!.IsEffectivelyEnabled);
+        w.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.Control); await Until(() => vm.Input.Length > 0);
         Assert.Equal("ひとりです。", vm.Input); Assert.Single(vm.Turns);
         await Say(vm); Assert.Equal("ひとりです。ひとりです。", vm.Input); Shot(w, "voice");
         vm.Input = ""; Type(w, "hon"); await Say(vm); Assert.Equal("ほんひとりです。", vm.Input);
