@@ -122,7 +122,11 @@ public class AppDbFactory(string file) : IDbContextFactory<AppDb>
     public void CopyTo(string target)
     {
         using var from = new SqliteConnection($"Data Source={File};Pooling=False"); from.Open();
-        using var to = new SqliteConnection($"Data Source={target};Pooling=False"); to.Open(); from.BackupDatabase(to);
+        using var to = new SqliteConnection($"Data Source={target};Pooling=False"); to.Open();
+        // У копирования нет ожидания занятой базы: другое соединение могло на миг её заблокировать.
+        for (int i = 0; ; i++)
+            try { from.BackupDatabase(to); break; }
+            catch (SqliteException e) when (e.SqliteErrorCode is 5 or 6 && i < 50) { Thread.Sleep(100); }
         using var command = to.CreateCommand(); command.CommandText = "PRAGMA journal_mode=DELETE"; command.ExecuteNonQuery();
     }
 
