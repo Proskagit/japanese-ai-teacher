@@ -18,7 +18,7 @@ public class TextbookImporter(ITextbookStore store, IPageOcr ocr, IKanaReader ka
         var temp = Directory.CreateTempSubdirectory("jc-textbook").FullName;
         try
         {
-            var pages = new List<OcrPage>(); int scans = 0, total;
+            var pages = new List<OcrPage>(); int total; var front = Directory.CreateDirectory(Path.Combine(temp, "front")).FullName; var rest = Directory.CreateDirectory(Path.Combine(temp, "rest")).FullName;
             using (var pdf = PdfFile.Open(path))
             {
                 total = pdf.NumberOfPages;
@@ -26,14 +26,21 @@ public class TextbookImporter(ITextbookStore store, IPageOcr ocr, IKanaReader ka
                 {
                     ct.ThrowIfCancellationRequested();
                     if (PdfFile.Text(page) is { } text) pages.Add(text);
-                    else if (PdfFile.Image(page) is { } image) { await File.WriteAllBytesAsync(Path.Combine(temp, $"{page.Number:0000}{image.Extension}"), image.Bytes, ct); scans++; }
+                    else if (PdfFile.Image(page) is { } image) await File.WriteAllBytesAsync(Path.Combine(page.Number <= TextbookEdition.FrontPages ? front : rest, $"{page.Number:0000}{image.Extension}"), image.Bytes, ct);
                     if (page.Number % 20 == 0) progress.Report($"Читаю страницы: {page.Number} из {total}");
                 }
             }
-            if (scans > 0) pages.AddRange(await ocr.ReadAsync(temp, new Counter(n => progress.Report($"Распознаю скан: {n} из {scans}")), ct));
+            int first = Directory.GetFiles(front).Length, scans = first + Directory.GetFiles(rest).Length;
+            // Титульный лист сверяем до долгого распознавания всей книги.
+            if (first > 0) { progress.Report("Проверяю титульный лист…"); pages.AddRange(await ocr.ReadAsync(front, new Counter(_ => { }), ct)); }
+            var title = TextbookEdition.Title(pages);
+            if (title.Title == false) throw new TextbookException($"{title.Reason} Подходит только {TextbookEdition.Book}.");
+            if (scans > first) pages.AddRange(await ocr.ReadAsync(rest, new Counter(n => progress.Report($"Распознаю скан: {first + n} из {scans}")), ct));
+            if (title.Title == null && TextbookEdition.Lessons(pages) is { Title: false } lessons)
+                throw new TextbookException($"Титульного листа в файле нет, а по урокам книга не подходит. {lessons.Reason} Подходит только {TextbookEdition.Book}.");
             progress.Report("Разбираю уроки…");
             var book = TextbookParser.Parse(pages, PageNumbers.For(hash));
-            if (book.Fragments.Count == 0) throw new TextbookException("Уроки не найдены. Сейчас поддерживается основной том Minna no Nihongo.");
+            if (book.Fragments.Count == 0) throw new TextbookException($"Уроки не найдены. Подходит только {TextbookEdition.Book}.");
             foreach (var f in book.Fragments) f.Key = SearchKey(f.Text, kana);
             await store.ReplaceAsync(new() { Title = Path.GetFileNameWithoutExtension(path), Path = path, Hash = hash, Pages = total, ImportedAt = time.GetUtcNow().UtcDateTime }, book);
             return true;

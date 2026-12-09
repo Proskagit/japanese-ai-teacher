@@ -340,7 +340,7 @@
             <Button Grid.Column="3" Content="Закрыть" Classes="accent" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleTextbookCommand}" />
           </Grid>
           <StackPanel Grid.Row="1" Spacing="8" Margin="0,8">
-            <TextBlock Classes="muted" Text="Выберите PDF основного тома Minna no Nihongo. Распознавание займёт несколько минут и идёт на вашем ПК." IsVisible="{Binding !HasBook}" />
+            <TextBlock Classes="muted" Text="Подходит один учебник: «Minna no Nihongo», начальный уровень I, 3-е издание, основной том (みんなの日本語 初級Ⅰ 第3版 本冊). Выберите свой PDF: программа сверит титульный лист и распознает страницы. Это займёт несколько минут и идёт на вашем компьютере." TextWrapping="Wrap" IsVisible="{Binding !HasBook}" />
             <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasBook}">
               <ComboBox ItemsSource="{Binding LessonNames}" SelectedIndex="{Binding LessonIndex}" MinWidth="130" />

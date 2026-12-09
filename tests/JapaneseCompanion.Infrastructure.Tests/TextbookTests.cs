@@ -46,6 +46,54 @@ public class TextbookTests : IDisposable
     }
     ParsedBook Fill(ParsedBook b) { foreach (var f in b.Fragments) f.Key = TextbookImporter.SearchKey(f.Text, kana); return b; }
 
+    [Theory]
+    [InlineData(true, null, "みんなの日本語", "初級Ⅰ 第3版", "本冊")]
+    [InlineData(true, null, "みんなの 日本語", "初級 l", "第３版")]
+    [InlineData(false, "вторая часть", "みんなの日本語", "初級Ⅱ 第3版", "本冊")]
+    [InlineData(false, "2-е издание", "みんなの日本語", "初級Ⅰ 第2版", "本冊")]
+    [InlineData(false, "перевод", "みんなの日本語", "初級Ⅰ 第3版", "翻訳・文法解説 ロシア語版")]
+    [InlineData(false, "среднего", "みんなの日本語", "中級Ⅰ", "本冊")]
+    [InlineData(null, null, "みんなの日本語", "初級Ⅰ", "本冊")]
+    [InlineData(null, null, "まえがき", "初級Ⅰ 第3版", "")]
+    public void Title_page_is_checked(bool? ok, string? reason, params string[] lines)
+    {
+        var c = TextbookEdition.Title([Page(1, "表紙"), Page(3, lines)]); Assert.Equal(ok, c.Title);
+        if (reason != null) Assert.Contains(reason, c.Reason);
+    }
+
+    [Fact]
+    public void Preface_and_late_pages_are_not_title_pages()
+    {
+        string[] preface = ["みんなの日本語 初級Ⅰ 第3版", .. Enumerable.Repeat("この本は翻訳・文法解説と一緒に使います。", 20)];
+        Assert.Null(TextbookEdition.Title([Page(2, preface)]).Title);
+        Assert.Null(TextbookEdition.Title([.. Enumerable.Range(1, 8).Select(n => Page(n, "白")), Page(40, "みんなの日本語", "初級Ⅱ 第3版")]).Title);
+    }
+
+    [Fact]
+    public void Without_title_first_lesson_headings_decide()
+    {
+        Assert.Equal(true, TextbookEdition.Lessons([Page(22, "第１課", "文型"), Page(30, "第3課")]).Title);
+        Assert.Contains("вторая часть", TextbookEdition.Lessons([Page(22, "第26課", "文型"), Page(30, "第27課")]).Reason);
+        Assert.Equal(false, TextbookEdition.Lessons([Page(1, "Chapter 1")]).Title);
+    }
+
+    class FrontOcr(OcrPage title) : IPageOcr
+    {
+        public List<string> Folders { get; } = [];
+        public Task<IReadOnlyList<OcrPage>> ReadAsync(string folder, IProgress<int> done, CancellationToken ct) { Folders.Add(Path.GetFileName(folder)); return Task.FromResult<IReadOnlyList<OcrPage>>([title]); }
+    }
+
+    [Fact]
+    public async Task Wrong_book_is_refused_before_reading_all_pages()
+    {
+        var b = new PdfDocumentBuilder(); var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+        for (int i = 0; i < 10; i++) b.AddPage(600, 800).AddPng(png, new(new(0, 0), new(600, 800)));
+        var path = Path.Combine(db.Dir, "scan.pdf"); await File.WriteAllBytesAsync(path, b.Build(), TestContext.Current.CancellationToken);
+        var ocr = new FrontOcr(Page(1, "みんなの日本語", "初級Ⅱ 第3版", "本冊"));
+        var e = await Assert.ThrowsAsync<TextbookException>(() => new TextbookImporter(store, ocr, kana, TimeProvider.System).ImportAsync(path, new Progress<string>(), default));
+        Assert.StartsWith("Это вторая часть", e.Message); Assert.Contains("3-е издание", e.Message); Assert.Equal(["front"], ocr.Folders); Assert.Null(await store.CurrentAsync());
+    }
+
     class NoOcr : IPageOcr { public Task<IReadOnlyList<OcrPage>> ReadAsync(string folder, IProgress<int> done, CancellationToken ct) => throw new InvalidOperationException(); }
 
     [Fact]
