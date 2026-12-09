@@ -95,7 +95,7 @@ public static class CoursePlan
     /// <summary>Знает: последний ответ верный и среди трёх последних нет ошибок и подсказок. Частично: последний верный, но были ошибки или подсказка. Иначе повторить.</summary>
     public static IReadOnlyList<PointState> States(IEnumerable<Turn> learner)
     {
-        var all = learner.Where(t => t.Step?.StartsWith("x:") == true && !t.Disputed && t.Verdict is not (null or "uncertain")).ToLookup(t => PointId(t.Step!));
+        var all = learner.Where(t => t.Step?.StartsWith("x:") == true && !t.Disputed && t.Verdict is not (null or "uncertain" or DialogueService.HelpVerdict)).ToLookup(t => PointId(t.Step!));
         static bool Ok(Turn t) => t.Verdict is "correct" or "natural_variant";
         return [.. Course.Points.Select(p =>
         {

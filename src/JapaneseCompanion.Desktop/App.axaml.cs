@@ -64,7 +64,7 @@ public class App : Application
             .AddPlatform(paths.Data)
             .AddSingleton(s => new OllamaProvider(s.GetRequiredService<LocalHttp>().Ollama, Model)).AddSingleton<IAiProvider>(s => s.GetRequiredService<OllamaProvider>())
             .AddSingleton(s => new ChatGptProvider(new HttpClient { Timeout = TimeSpan.FromSeconds(60) }, s.GetRequiredService<ISecretStore>())).AddSingleton<IAiProvider>(s => s.GetRequiredService<ChatGptProvider>())
-            .AddSingleton(_ => new ReazonSpeech(Path.Combine(paths.Engines, "models", "asr", "reazon"))).AddSingleton<ISpeechToText>(s => s.GetRequiredService<ReazonSpeech>())
+            .AddSingleton(s => new ReazonSpeech(Path.Combine(paths.Engines, "models", "asr", "reazon"), Path.Combine(paths.Engines, "models", "asr", "ru"), Path.Combine(paths.Engines, "models", "asr", "lang"), ((KanaReader)s.GetRequiredService<IKanaReader>()).IsWord)).AddSingleton<ISpeechToText>(s => s.GetRequiredService<ReazonSpeech>())
             .AddSingleton<ITextToSpeech>(s => new VoicevoxSpeech(s.GetRequiredService<LocalHttp>().Voicevox))
             .AddSingleton<IKanaReader, KanaReader>()
             .AddSingleton<ITextbookStore, TextbookStore>().AddSingleton<IPageOcr>(new NdlOcr(Path.Combine(paths.Engines, "ndlocr"))).AddSingleton<TextbookImporter>().AddSingleton<TextbookViewModel>()

@@ -48,7 +48,7 @@ public partial class TurnViewModel(Turn turn, MainViewModel owner, bool live) : 
 
     public bool IsGood => turn.Verdict is "correct" or "natural_variant";
     public bool IsDoubt => VerdictText is not null && !IsGood;
-    public bool HasCorrection => turn.Verdict is "minor_error" or "understandable_unnatural" && turn.Recommended is not null;
+    public bool HasCorrection => turn.Verdict is "minor_error" or "understandable_unnatural" or DialogueService.HelpVerdict && turn.Recommended is not null;
     public string? Recommended => turn.Recommended;
     public string? RecommendedRomaji => turn.Recommended is { } r ? PhraseDiff.Romaji(r) : null;
     (IReadOnlyList<TextPart> Wrong, IReadOnlyList<TextPart> Right) Correction => HasCorrection && !GaveUp && !turn.Disputed ? PhraseDiff.Compare(turn.Kana, turn.Recommended!) : ([new(turn.Kana, false)], [new(turn.Recommended ?? "", false)]);
@@ -58,12 +58,12 @@ public partial class TurnViewModel(Turn turn, MainViewModel owner, bool live) : 
     public string? Explanation => IsDoubt ? turn.Explanation : null;
     public string ExplanationSource => GaveUp ? "" : "Объяснение AI, не из учебника";
     bool GaveUp => turn.Step is not null && turn.Kana == CourseRunner.GiveUp;
-    public bool CanDispute => (IsDoubt && !GaveUp) || turn.Disputed;
+    public bool CanDispute => (IsDoubt && !GaveUp && turn.Verdict != DialogueService.HelpVerdict) || turn.Disputed;
     public string DisputeText => turn.Disputed ? "Вернуть оценку" : "Это не ошибка";
     public string? VerdictText => turn.Disputed ? "Вы не согласны с оценкой, в прогресс она не идёт" : GaveUp ? "Верный ответ:" : turn.Verdict switch
     {
         "correct" => "Верно", "natural_variant" => "Верно, естественный вариант", "minor_error" => "Есть ошибка", "understandable_unnatural" => "Понятно, но обычно говорят иначе",
-        "off_topic" => "Не отвечает на вопрос", "uncertain" => "AI не уверен в оценке", _ => null
+        "off_topic" => "Не отвечает на вопрос", DialogueService.HelpVerdict => "По-японски это так:", "uncertain" => "AI не уверен в оценке", _ => null
     };
 
     public void Refresh() => OnPropertyChanged(string.Empty);

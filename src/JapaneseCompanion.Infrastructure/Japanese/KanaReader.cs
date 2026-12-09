@@ -44,6 +44,12 @@ public class KanaReader : IKanaReader
         return sb.Append(Parse(text[at..])).ToString();
     }
 
+    /// <summary>Есть ли такое слово (или слова) катаканой в словаре: エレベーター да, アジアハ нет.</summary>
+    public bool IsWord(string katakana)
+    {
+        lock (tagger) return tagger.Parse(katakana).All(n => n.Stat == NMeCab.MeCabNodeStat.Nor && n.OriginalForm is { Length: > 0 } f && f != "*");
+    }
+
     string Parse(string s)
     {
         if (s.Length == 0) return "";

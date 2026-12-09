@@ -320,14 +320,14 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     {
         var steps = s.Turns.Where(t => t.Role == TurnRole.Learner && t.Step?[0] == 'x').Select(t => CoursePlan.PointId(t.Step!)).ToHashSet(); var states = (await course.StatesAsync()).Where(p => steps.Contains(p.Point.Id)).ToList();
         string List(string title, PointStatus status) => states.Where(p => p.Status == status).Select(p => $"{p.Point.Title} (урок {p.Point.Lesson})").ToList() is { Count: > 0 } l ? $"\n{title}: {string.Join("; ", l)}." : "";
-        var said = s.Turns.Where(t => t.Role == TurnRole.Learner && !t.Retried).ToList();
+        var said = s.Turns.Where(t => t.Role == TurnRole.Learner && !t.Retried && t.Verdict != DialogueService.HelpVerdict).ToList();
         return $"Занятие закончено. Ответов: {said.Count}, без исправлений: {said.Count(t => t.Verdict is "correct" or "natural_variant")}." + List("Знаете", PointStatus.Known) + List("Частично", PointStatus.Partial) + List("Повторить", PointStatus.Repeat)
             + "\nОшибки и давние темы вернутся в «Занятии дня».";
     }
 
     string Summary(Session s)
     {
-        var said = s.Turns.Where(t => t.Role == TurnRole.Learner && !t.Retried).ToList();
+        var said = s.Turns.Where(t => t.Role == TurnRole.Learner && !t.Retried && t.Verdict != DialogueService.HelpVerdict).ToList();
         var (good, repeat) = memory.Summary(s); static string List(IReadOnlyList<Skill> k) => string.Join("; ", k.Select(x => x.Title));
         return $"Сцена закончена. Ваших фраз: {said.Count}, без исправлений: {said.Count(t => t.Verdict is "correct" or "natural_variant")}."
             + (good.Count > 0 ? $"\nПолучилось: {List(good)}." : "") + (repeat.Count > 0 ? $"\nПовторить: {List(repeat)}." : "") + "\nВыберите следующую сцену слева.";

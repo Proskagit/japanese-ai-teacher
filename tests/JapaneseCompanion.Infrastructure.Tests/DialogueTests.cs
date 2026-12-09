@@ -28,6 +28,44 @@ public class DialogueTests : IDisposable
         CustomScenes.Set([]); Assert.Equal("Своя сцена", Scenes.Find(scene.Id).Title);
     }
 
+    static string Help(string kind, string kana, string words = "", string reply = "") => $$"""{"kind":"{{kind}}","phraseJa":"{{kana}}","phraseKana":"{{kana}}","phraseRu":"Где аптека?","words":[{{words}}],"explanationRu":"Аптека - くすりや.","replyJa":"{{reply}}","replyKana":"{{reply}}","replyRu":"","hintKana":"","hintRu":""}""";
+
+    [Fact]
+    public async Task Russian_word_gets_japanese_phrase_card_and_same_question()
+    {
+        var ai = new FakeAi(false).Text(Help("word", "すみません、くすりやは どこですか。", """{"kana":"くすりや","ru":"аптека"}"""), Ok);
+        var memory = new JapaneseCompanion.Core.Learning.LearningMemory(new JapaneseCompanion.Infrastructure.Persistence.MemoryStore(db.Factory), new JapaneseCompanion.Infrastructure.Japanese.KanaReader(), TimeProvider.System);
+        var d = new DialogueService(db.Store, [ai], new JapaneseCompanion.Infrastructure.Japanese.KanaReader(), TimeProvider.System, memory);
+        var s = await d.StartAsync("cafe", "fake"); var asked = s.Turns[^1];
+        var t = await d.AddLearnerTurnAsync(s, "すみません аптека はどこですか", null); var reply = await d.AnswerAsync(s, t, default);
+        Assert.Equal("help", ai.Requests[0].Name); Assert.Contains("аптека", ai.Requests[0].Input); Assert.Contains("по плану", ai.Requests[0].Input);
+        Assert.Equal(DialogueService.HelpVerdict, t.Verdict); Assert.Equal("すみません、くすりやは どこですか。", t.Recommended); Assert.Equal("Аптека - くすりや. Скажите фразу целиком по-японски.", t.Explanation);
+        Assert.Equal(asked.Kana, reply.Kana); Assert.Equal("すみません、くすりやは どこですか。", reply.HintKana); Assert.Equal("welcome", s.LineId);
+        Assert.Contains((await memory.LoadAsync()).Words, w => w.Word.Word == "くすりや" && w.Word.Ru == "аптека");
+        // Потом ученик говорит фразу целиком, и разговор идёт дальше обычным порядком.
+        var next = await d.AddLearnerTurnAsync(s, "ふたりです", null); await d.AnswerAsync(s, next, default); Assert.Equal("seat", s.LineId);
+        Assert.Equal(TurnStatus.Done, (await db.Store.GetAsync(s.Id))!.Turns.Single(x => x.Id == t.Id).Status);
+    }
+
+    [Fact]
+    public async Task Free_dialogue_turns_where_learner_asks()
+    {
+        var scene = new CustomScene { Id = CustomScene.NewId(), Title = "Баня", Partner = "банщик", Goal = "попариться" }; CustomScenes.Set([scene]);
+        var ai = new FakeAi(false).Text("""{"replyJa":"こんにちは。","replyKana":"こんにちは。","replyRu":"","hintKana":"","hintRu":""}""", Help("steer", "", reply: "てんきの はなしを しましょう。"));
+        var d = db.Service(ai); var s = await d.StartAsync(scene.Id, "fake");
+        var t = await d.AddLearnerTurnAsync(s, "давай поговорим о погоде", null); var reply = await d.AnswerAsync(s, t, default);
+        Assert.Contains("свободный", ai.Requests[1].Input); Assert.Equal("てんきの はなしを しましょう。", reply.Kana); Assert.Null(t.Recommended); Assert.Equal(DialogueService.HelpVerdict, t.Verdict);
+        CustomScenes.Set([]);
+    }
+
+    [Theory] [InlineData("phrase", "")] [InlineData("word", "аптека")]
+    public async Task Help_without_japanese_is_refused(string kind, string kana)
+    {
+        var d = db.Service(new FakeAi(false).Text(Help(kind, kana))); var s = await d.StartAsync("cafe", "fake"); var t = await d.AddLearnerTurnAsync(s, "как сказать два кофе", null);
+        await Assert.ThrowsAsync<AiException>(() => d.AnswerAsync(s, t, default));
+        Assert.Equal(TurnStatus.Pending, t.Status); Assert.Null(t.Verdict); Assert.Equal(2, s.Turns.Count);
+    }
+
     [Fact]
     public async Task Reply_moves_scene_and_is_saved()
     {

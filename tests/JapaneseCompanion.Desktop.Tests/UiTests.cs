@@ -31,6 +31,7 @@ class FakeTeacher : IAiProvider
         : Task.FromResult(new AiResponse(r.Name switch
         {
             "route" => """{"next":"seat"}""",
+            "help" => """{"kind":"word","phraseJa":"すみません、薬屋はどこですか。","phraseKana":"すみません、くすりやは どこですか。","phraseRu":"Извините, где аптека?","words":[{"kana":"くすりや","ru":"аптека"}],"explanationRu":"Аптека - くすりや.","replyJa":"","replyKana":"","replyRu":"","hintKana":"","hintRu":""}""",
             "open" => """{"replyJa":"いらっしゃいませ。今日はどうしますか。","replyKana":"いらっしゃいませ。きょうは どう しますか。","replyRu":"Добро пожаловать. Что будем делать сегодня?","hintKana":"みじかく おねがいします。","hintRu":"Покороче, пожалуйста."}""",
             "dialogue" => """{"verdict":"correct","recommended":"","explanationRu":"","replyJa":"はい、わかりました。","replyKana":"はい、わかりました。","replyRu":"Хорошо.","hintKana":"","hintRu":"","finished":false}""",
             _ => """{"verdict":"minor_error","recommended":"ふたりです","explanationRu":"Нужно です."}"""
@@ -87,6 +88,18 @@ public class UiTests : IDisposable
         Type(w, "hitori desu"); Assert.Equal("ひとり です", Box(w).Text); Assert.Equal(6, Box(w).CaretIndex);
         w.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None); await Until(() => vm.Turns.Count == 3);
         Assert.Equal("ひとりです", vm.Turns[1].Kana); Assert.Equal("", vm.Input); Assert.Equal(2, sound.Spoken.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task Russian_word_is_answered_with_japanese_phrase()
+    {
+        var (w, vm) = Open(); await Cafe(vm);
+        Type(w, "sumimasen аптека wa doko desu ka"); Assert.Equal("すみません аптека は どこ です か", Box(w).Text);
+        w.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None); await Until(() => vm.Turns.Count == 3 && !vm.IsBusy);
+        Assert.Equal("help", teacher.Requests.Last().Name); var said = vm.Turns[1];
+        Assert.True(said.HasCorrection); Assert.False(said.CanDispute); Assert.Equal("По-японски это так:", said.VerdictText); Assert.Equal("Аптека - くすりや. Скажите фразу целиком по-японски.", said.Explanation);
+        Assert.Equal(vm.Turns[0].Kana, vm.Turns[2].Kana); Assert.Equal("すみません、くすりやは どこですか。", vm.Turns[2].HintKana);
+        Shot(w, "russian-word");
     }
 
     [AvaloniaFact]

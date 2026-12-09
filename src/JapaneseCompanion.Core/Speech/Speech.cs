@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using JapaneseCompanion.Core.Japanese;
 
 namespace JapaneseCompanion.Core.Speech;
@@ -45,6 +46,8 @@ public class VoiceInput(ISpeechToText stt, IKanaReader kana)
         var raw = (await stt.TranscribeAsync(clip, ct)).Trim(' ', '・');
         if (raw.Length == 0) throw new SpeechException("Речь не распознана. Попробуйте ещё раз.");
         raw = Punctuation.Add(raw);
-        return new(raw, kana.Read(raw).Replace('?', '？'));
+        // Русские слова (если ученик не знал японского) остаются как есть, через пробел.
+        var parts = Regex.Split(raw, @"([А-Яа-яЁё]+(?:[ \-]+[А-Яа-яЁё]+)*)");
+        return new(raw, string.Join(' ', parts.Select(p => p.Trim()).Where(p => p.Length > 0).Select(p => Regex.IsMatch(p, "[А-Яа-яЁё]") ? p : kana.Read(p).Replace('?', '？'))));
     }
 }

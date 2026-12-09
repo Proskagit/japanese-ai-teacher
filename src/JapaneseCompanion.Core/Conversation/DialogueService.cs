@@ -151,6 +151,7 @@ public class DialogueService(IDialogueStore store, IEnumerable<IAiProvider> prov
     {
         var provider = Provider(session.ProviderId);
         var scene = Scenes.Find(session.SceneId);
+        if (HasRussian(learner.Kana)) return await HelpAsync(provider, session, scene, learner, ct);
         var (check, reply, line, finished) = session.Plan is not null ? await CourseAsync(provider, session, learner, ct) : LessonPractice.Lesson(session.SceneId) is not null ? await LessonAsync(provider, session, scene, learner, ct) : provider.IsCloud || scene.IsFree ? await FreeAsync(provider, session, scene, learner, ct) : await GuidedAsync(provider, session, scene, learner, ct);
         ct.ThrowIfCancellationRequested();
         reply.SessionId = session.Id;
@@ -165,6 +166,38 @@ public class DialogueService(IDialogueStore store, IEnumerable<IAiProvider> prov
         if (session.Plan is not null) await course!.AfterAsync(session, learner.Step!, check, learner);
         return reply;
     }
+
+    public static bool HasRussian(string text) => text.Any(c => c is >= 'а' and <= 'я' or >= 'А' and <= 'Я' or 'ё' or 'Ё');
+
+    /// <summary>
+    /// Реплика с русскими словами не оценивается. Учитель даёт японский вариант, новые слова идут в «Мои слова» и оттуда в карточки,
+    /// собеседник повторяет свой вопрос, чтобы ученик сказал фразу целиком. В свободном разговоре просьба сменить тему даёт новую реплику.
+    /// </summary>
+    async Task<Turn> HelpAsync(IAiProvider provider, Session session, Scene scene, Turn learner, CancellationToken ct)
+    {
+        bool free = session.Plan is null && LessonPractice.Lesson(session.SceneId) is null && (provider.IsCloud || scene.IsFree);
+        var asked = session.Turns.LastOrDefault(t => t.Role == TurnRole.Partner);
+        var h = Prompts.Parse<Help>(await AskAsync(provider, session, Prompts.Help(scene, asked, learner.Kana, free, session.Gender), ct));
+        ct.ThrowIfCancellationRequested();
+        bool steer = free && h.Kind == "steer" && h.ReplyJa.Length > 0 && h.ReplyKana.Length > 0;
+        if (!steer && (h.PhraseKana.Trim().Length == 0 || HasRussian(h.PhraseKana))) throw new AiException(AiError.BadResponse, "AI не дал японский вариант. Нажмите «Повторить».");
+        var phrase = steer ? null : h.PhraseJa.Trim().Length > 0 ? Reading(h.PhraseJa, h.PhraseKana) : h.PhraseKana.Trim();
+        var reply = steer
+            ? new Turn { SessionId = session.Id, Role = TurnRole.Partner, Ja = Plain(h.ReplyJa), Kana = Reading(h.ReplyJa, h.ReplyKana), Ru = h.ReplyRu, HintKana = Empty(h.HintKana), HintRu = Empty(h.HintRu), CreatedAt = Now }
+            : new Turn { SessionId = session.Id, Role = TurnRole.Partner, Ja = asked?.Ja ?? "", Kana = asked?.Kana ?? "", Ru = asked?.Ru, Task = asked?.Task, Source = asked?.Source, SourcePage = asked?.SourcePage, Step = asked?.Step, Note = asked?.Note,
+                HintKana = phrase, HintRu = Empty(h.PhraseRu), CreatedAt = Now };
+        learner.Verdict = HelpVerdict; learner.Recommended = phrase; learner.Explanation = steer ? null : $"{h.ExplanationRu.Trim()} Скажите фразу целиком по-японски.".Trim(); learner.Status = TurnStatus.Done;
+        try { await store.SaveReplyAsync(session, learner, reply); }
+        catch { learner.Status = TurnStatus.Pending; learner.Verdict = learner.Recommended = learner.Explanation = null; throw; }
+        session.Turns.Add(reply);
+        if (memory is not null)
+            foreach (var w in h.Words.Where(w => !HasRussian(w.Kana) && KanaText.Key(w.Kana).Length > 0 && w.Ru.Trim().Length > 0))
+                await memory.RememberAsync(new(w.Kana.Trim(), w.Ru.Trim(), true, w.Kana.Trim(), w.Ru.Trim(), true));
+        return reply;
+    }
+
+    /// <summary>Оценка реплики, в которой ученик попросил помощи. На прогресс не влияет.</summary>
+    public const string HelpVerdict = "help";
 
     async Task<(Assessment, Turn, string Line, bool Finished)> GuidedAsync(IAiProvider provider, Session session, Scene scene, Turn learner, CancellationToken ct)
     {

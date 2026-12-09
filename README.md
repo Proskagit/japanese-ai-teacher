@@ -14,7 +14,7 @@ dotnet build src\JapaneseCompanion.Desktop -c Release
 Start-Process src\JapaneseCompanion.Desktop\bin\Release\net10.0-windows\JapaneseAITeacher.exe
 ```
 
-Нужны .NET 10 SDK и папка `.local` с движками: `ollama/ollama.exe` и модель `gemma4:12b` в `models/ollama`, `voicevox/run.exe`, `models/asr/reazon`. Для импорта учебника ещё `ndlocr` (NDLOCR-Lite) и Python 3.12. Другую папку задаёт переменная `JC_ENGINES`. Приложение само запускает движки и закрывает их, даже после сбоя.
+Нужны .NET 10 SDK и папка `.local` с движками: `ollama/ollama.exe` и модель `gemma4:12b` в `models/ollama`, `voicevox/run.exe`, `models/asr/reazon`. Для русских слов внутри японской фразы ещё `models/asr/ru` (Vosk small ru: `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt`) и `models/asr/lang` (Whisper base: `base-encoder.int8.onnx`, `base-decoder.int8.onnx`); без них распознаётся только японский. Адреса и контрольные суммы — в `scripts/mac-install.sh`. Для импорта учебника ещё `ndlocr` (NDLOCR-Lite) и Python 3.12. Другую папку задаёт переменная `JC_ENGINES`. Приложение само запускает движки и закрывает их, даже после сбоя.
 
 ## Как заниматься
 
@@ -23,6 +23,7 @@ Start-Process src\JapaneseCompanion.Desktop\bin\Release\net10.0-windows\Japanese
 2. Нажмите F2, скажите фразу, снова F2. Проверьте текст и нажмите Enter.
 3. Можно печатать romaji: `mizu o kudasai` → みずをください. Отдельные `wa`, `o`, `e` становятся частицами は, を, へ. Заглавные буквы дают катакану: `KO-HI-` → コーヒー. `n'` — ん перед гласной.
 4. F2 ещё раз дописывает фразу к уже введённому тексту.
+5. Не знаете слова — скажите его по-русски прямо во фразе: «すみません、аптека はどこですか». Можно и целиком по-русски: «как сказать, что я потерял билет» или «давай поговорим о погоде». Учитель покажет фразу по-японски, новые слова попадут в «Мои слова» и в карточки, а собеседник повторит вопрос — скажите фразу целиком. В своей сцене учитель может и повернуть разговор на другую тему. Русский можно и напечатать. Такие реплики не оцениваются и в прогресс не идут.
 5. Двойной щелчок по японскому слову в чате показывает перевод. Частые слова берутся из словарика приложения, остальные переводит локальная модель, с пометкой «Перевод AI».
 6. «Мой прогресс» показывает слабые места, навыки и слова, перевод которых вы смотрели. Если AI ошибся в оценке, нажмите «Это не ошибка».
 7. «Ответить заново» под последней фразой возвращает вопрос. Прежний ответ и правка остаются на виду.
@@ -57,4 +58,4 @@ dotnet test JapaneseCompanion.slnx
 $env:JC_REAL=1; dotnet test tests\JapaneseCompanion.Desktop.Tests --filter Category=Real; $env:JC_REAL=$null
 ```
 
-Голос озвучки: VOICEVOX, подпись выбранного голоса видна в окне. Распознавание: ReazonSpeech k2 v2, Apache-2.0. Чтение страниц: NDLOCR-Lite, 国立国会図書館 (Национальная парламентская библиотека Японии), CC BY 4.0; внутри модель DINOv3, DINOv3 License.
+Голос озвучки: VOICEVOX, подпись выбранного голоса видна в окне. Распознавание: ReazonSpeech k2 v2, Apache-2.0; русские слова — Vosk small ru (Alpha Cephei), Apache-2.0; определение языка — Whisper base (OpenAI), MIT, в сборке sherpa-onnx. Чтение страниц: NDLOCR-Lite, 国立国会図書館 (Национальная парламентская библиотека Японии), CC BY 4.0; внутри модель DINOv3, DINOv3 License.

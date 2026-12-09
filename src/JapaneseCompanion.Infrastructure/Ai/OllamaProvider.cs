@@ -17,7 +17,7 @@ public class OllamaProvider(HttpClient http, string model) : IAiProvider
         var body = new JsonObject
         {
             ["model"] = model, ["stream"] = false, ["think"] = false, ["keep_alive"] = "30m", ["format"] = JsonNode.Parse(r.Schema),
-            ["options"] = new JsonObject { ["temperature"] = 0, ["num_ctx"] = 4096, ["num_predict"] = 600 },
+            ["options"] = new JsonObject { ["temperature"] = 0, ["num_ctx"] = 4096, ["num_predict"] = 800 },
             ["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = r.Instructions }, new JsonObject { ["role"] = "user", ["content"] = r.Input })
         };
         try

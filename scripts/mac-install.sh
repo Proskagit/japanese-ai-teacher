@@ -15,7 +15,7 @@ main() {
     [ "$(sysctl -n hw.memsize)" -ge 16000000000 ] || { echo "Для Gemma 12B нужно от 16 ГБ памяти."; exit 1; }
     [ "$(df -k "$HOME" | awk 'NR==2 {print $4}')" -ge 20000000 ] || [ -e "$engines/ready" ] || { echo "Нужно около 20 ГБ свободного места."; exit 1; }
   fi
-  mkdir -p "$engines/models/asr/reazon" "$engines/models/ollama" "$HOME/Applications"
+  mkdir -p "$engines/models/asr/reazon" "$engines/models/asr/ru" "$engines/models/asr/lang" "$engines/models/ollama" "$HOME/Applications"
   rm -rf "$tmp"; mkdir -p "$tmp"; trap 'rm -rf "$tmp"; [ -z "${ollama_pid:-}" ] || kill "$ollama_pid" 2>/dev/null || true' EXIT
 
   # адрес, файл, SHA-256
@@ -26,12 +26,20 @@ main() {
     mv "$2.part" "$2"
   }
 
-  echo "1/4 Распознавание речи, 170 МБ"
+  echo "1/4 Распознавание речи, 360 МБ"
   local hf="https://huggingface.co/reazon-research/reazonspeech-k2-v2/resolve/main" asr="$engines/models/asr/reazon"
   get "$hf/encoder-epoch-99-avg-1.int8.onnx" "$asr/encoder-epoch-99-avg-1.int8.onnx" 2c7bd08a8a99f9ddd0d9e458456577b1f6279214e51426f114f9eced44c54e1d
   get "$hf/decoder-epoch-99-avg-1.onnx" "$asr/decoder-epoch-99-avg-1.onnx" 58b18211ae06265466bfa17172dab574df94f76c8bcb61a3640c28ba860e4124
   get "$hf/joiner-epoch-99-avg-1.int8.onnx" "$asr/joiner-epoch-99-avg-1.int8.onnx" 49cc7ea1d3d35a40a27442db5e89996da64bf0e683a903dce76e99e57a12e4de
   get "$hf/tokens.txt" "$asr/tokens.txt" 2c3ac659818a48a0c04010e0593bbc4d7c8a24a054340b01131499c05fd52def
+  # Русские слова внутри японской фразы: Vosk small ru (Apache-2.0) и определитель языка Whisper base (MIT).
+  local ru="https://huggingface.co/alphacep/vosk-model-small-ru/resolve/main" wh="https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/main"
+  get "$ru/am/encoder.int8.onnx" "$engines/models/asr/ru/encoder.int8.onnx" 75653125bf3621d86a2b140ffd84a1c3b7610fc8cd49f2b6d70cf5786be0d085
+  get "$ru/am/decoder.int8.onnx" "$engines/models/asr/ru/decoder.int8.onnx" 435752764fb93c3e3e8d2537b9d008700114c7e126461e7808de30ef4aed4696
+  get "$ru/am/joiner.int8.onnx" "$engines/models/asr/ru/joiner.int8.onnx" a93e0afc2c82e94d366157b4a8b5f4cba6973ddea8f36ac94010b430be7823f1
+  get "$ru/lang/tokens.txt" "$engines/models/asr/ru/tokens.txt" 93bbbc0bae6b78c0bbb743d4aa9fded3bb5ff3aac5f0200e3a769a5a05e0fdf6
+  get "$wh/base-encoder.int8.onnx" "$engines/models/asr/lang/base-encoder.int8.onnx" 0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11
+  get "$wh/base-decoder.int8.onnx" "$engines/models/asr/lang/base-decoder.int8.onnx" 9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d
 
   echo "2/4 Озвучка VOICEVOX, 1.9 ГБ. Условия: https://voicevox.hiroshiba.jp/term/"
   if [ ! -x "$engines/voicevox/run" ]; then
