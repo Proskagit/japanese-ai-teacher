@@ -25,7 +25,7 @@ public class App : Application
 {
     public const string Model = "gemma4:12b";
     /// <summary>ClientID приложения на oauth.yandex.ru, это не секрет. Пока пусто, раздел Яндекс Диска скрыт.</summary>
-    public const string YandexClient = "";
+    public const string YandexClient = "406a0345c6444605a02d584f0bf02036";
     /// <summary>После закрытия окна запустить программу снова: восстанавливается копия.</summary>
     public static bool Restart { get; set; }
 
