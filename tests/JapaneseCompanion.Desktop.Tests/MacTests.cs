@@ -45,6 +45,24 @@ public class MacTests(ITestOutputHelper output)
         watch.Restart(); var heard = await Get<VoiceInput>().RecognizeAsync(clip, default); output.WriteLine($"Распознавание {watch.ElapsedMilliseconds} мс: {heard.Raw}"); Assert.Contains("えきはどこですか", heard.Kana.Replace(" ", ""));
     }
 
+    /// <summary>Страница с японским текстом читается установленным NDLOCR-Lite. Картинку рисует Pillow из того же Python шрифтом Hiragino.</summary>
+    [Fact(Skip = "Нужны движки: JC_MAC_ENGINES=1", SkipUnless = nameof(Installed))]
+    public async Task Installed_ocr_reads_a_page()
+    {
+        var ocr = Path.Combine(JapaneseCompanion.Desktop.AppPaths.Find().Engines, "ndlocr"); var folder = Directory.CreateTempSubdirectory("jc-ocr").FullName; var image = Path.Combine(folder, "0001.jpg");
+        var draw = $"""
+            from PIL import Image, ImageDraw, ImageFont
+            img = Image.new('RGB', (1200, 600), 'white'); d = ImageDraw.Draw(img); f = ImageFont.truetype('/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc', 48)
+            d.text((80, 150), '駅はどこですか。', font=f, fill='black'); d.text((80, 300), 'コーヒーをください。', font=f, fill='black'); img.save('{image}', 'JPEG')
+            """;
+        var info = new ProcessStartInfo(Path.Combine(ocr, "bin", "python")) { UseShellExecute = false }; foreach (var a in new[] { "-c", draw }) info.ArgumentList.Add(a);
+        using (var p = Process.Start(info)!) await p.WaitForExitAsync();
+        Assert.True(File.Exists(image));
+        var watch = Stopwatch.StartNew(); var pages = await new JapaneseCompanion.Infrastructure.Textbook.NdlOcr(ocr).ReadAsync(folder, new Progress<int>(), default);
+        var text = string.Concat(pages.Single().Lines.Select(l => l.Text)); output.WriteLine($"{watch.ElapsedMilliseconds} мс: {text}");
+        Assert.Contains("どこ", text); Assert.Contains("コーヒー", text);
+    }
+
     class Host : IDisposable { readonly MacEngineHost host = new(); public void Own(Process p) => typeof(MacEngineHost).GetMethod("Own", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(host, [p]); public void Dispose() => host.Dispose(); }
 
     [Fact]

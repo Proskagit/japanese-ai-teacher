@@ -26,7 +26,7 @@ main() {
     mv "$2.part" "$2"
   }
 
-  echo "1/4 Распознавание речи, 360 МБ"
+  echo "1/5 Распознавание речи, 360 МБ"
   local hf="https://huggingface.co/reazon-research/reazonspeech-k2-v2/resolve/main" asr="$engines/models/asr/reazon"
   get "$hf/encoder-epoch-99-avg-1.int8.onnx" "$asr/encoder-epoch-99-avg-1.int8.onnx" 2c7bd08a8a99f9ddd0d9e458456577b1f6279214e51426f114f9eced44c54e1d
   get "$hf/decoder-epoch-99-avg-1.onnx" "$asr/decoder-epoch-99-avg-1.onnx" 58b18211ae06265466bfa17172dab574df94f76c8bcb61a3640c28ba860e4124
@@ -41,7 +41,7 @@ main() {
   get "$wh/base-encoder.int8.onnx" "$engines/models/asr/lang/base-encoder.int8.onnx" 0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11
   get "$wh/base-decoder.int8.onnx" "$engines/models/asr/lang/base-decoder.int8.onnx" 9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d
 
-  echo "2/4 Озвучка VOICEVOX, 1.9 ГБ. Условия: https://voicevox.hiroshiba.jp/term/"
+  echo "2/5 Озвучка VOICEVOX, 1.9 ГБ. Условия: https://voicevox.hiroshiba.jp/term/"
   if [ ! -x "$engines/voicevox/run" ]; then
     get https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/voicevox_engine-macos-arm64-0.26.2.7z.001 "$tmp/voicevox.7z" 60aa5610682960aa74e4f1abc17a1d014c67cd569f116a37e65e6ed0bf6eb1fd
     mkdir "$tmp/voicevox"; tar -xf "$tmp/voicevox.7z" -C "$tmp/voicevox"; rm "$tmp/voicevox.7z"
@@ -49,7 +49,7 @@ main() {
     chmod +x "$run"; rm -rf "$engines/voicevox"; mv "$(dirname "$run")" "$engines/voicevox"
   fi
 
-  echo "3/4 Преподаватель: Ollama и модель $model, около 8 ГБ"
+  echo "3/5 Преподаватель: Ollama и модель $model, около 8 ГБ"
   if [ ! -x "$engines/ollama/ollama" ]; then
     get https://github.com/ollama/ollama/releases/download/v0.40.21/ollama-darwin.tgz "$tmp/ollama.tgz" f6eb3742fafa6ed9bfe337ddcb8047a4fc369bb75f4eb4097761624e19c012ac
     mkdir "$tmp/ollama"; tar -xzf "$tmp/ollama.tgz" -C "$tmp/ollama"; rm -rf "$engines/ollama"; mv "$tmp/ollama" "$engines/ollama"
@@ -61,10 +61,24 @@ main() {
   "$engines/ollama/ollama" pull "$model"
   kill "$ollama_pid"; ollama_pid=
 
-  echo "4/4 Программа"
+  echo "4/5 Программа"
   # Скачанное через curl macOS не помечает как файл из браузера, поэтому программа откроется без предупреждения.
   if [ -n "${JC_ZIP:-}" ]; then cp "$JC_ZIP" "$tmp/app.zip"; else curl -fL --retry 3 --progress-bar -o "$tmp/app.zip" "$repo/releases/download/$tag/JapaneseAITeacher-mac-arm64.zip"; fi
   ditto -x -k "$tmp/app.zip" "$tmp/app"; rm -rf "$app"; mv "$tmp/app/Japanese AI Teacher.app" "$app"
+
+  echo "5/5 Чтение страниц учебника: NDLOCR-Lite и Python, около 500 МБ"
+  local ocr="$engines/ndlocr" req="$app/Contents/Resources/ndlocr-requirements.txt"
+  if [ ! -f "$req" ]; then echo "В этой версии программы импорта учебника нет, пропускаю."
+  elif [ ! -f "$ocr/installed.txt" ] || ! cmp -s "$req" "$ocr/installed.txt"; then
+    get https://github.com/astral-sh/uv/releases/download/0.13.13/uv-aarch64-apple-darwin.tar.gz "$tmp/uv.tar.gz" 9e859ab62a9ad9a37ad8f33bb6982fd1529f1d6cd166355b77eb30fec703a5e5
+    mkdir "$tmp/uv"; tar -xzf "$tmp/uv.tar.gz" -C "$tmp/uv"; local uv; uv="$(find "$tmp/uv" -type f -name uv | head -1)"
+    # Python тоже кладём к движкам: при удалении он уйдёт вместе с ними.
+    rm -rf "$ocr"
+    UV_PYTHON_INSTALL_DIR="$engines/python" UV_CACHE_DIR="$tmp/uv-cache" UV_NO_CONFIG=1 "$uv" venv --quiet --python 3.12 "$ocr" || { echo "Не удалось поставить Python."; exit 1; }
+    UV_CACHE_DIR="$tmp/uv-cache" UV_NO_CONFIG=1 "$uv" pip install --quiet --python "$ocr/bin/python" -r "$req" || { echo "Не удалось поставить NDLOCR-Lite."; exit 1; }
+    cp "$req" "$ocr/installed.txt"
+  fi
+
   touch "$engines/ready"
   echo "Готово: $app"
   [ -n "${JC_NO_OPEN:-}" ] || open "$app"
