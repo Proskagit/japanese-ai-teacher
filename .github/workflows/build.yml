@@ -19,7 +19,7 @@ jobs:
         run: scripts/mac-app.sh
       - if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4
-        with: { name: mac-app, path: dist/JapaneseCompanion-mac-arm64.zip, retention-days: 7 }
+        with: { name: mac-app, path: dist/JapaneseAITeacher-mac-arm64.zip, retention-days: 7 }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ matrix.os }}", path: shots, retention-days: 7 }
@@ -36,23 +36,23 @@ jobs:
       - uses: actions/download-artifact@v5
         with: { name: mac-app }
       - run: |
-          JC_MODEL=gemma3:270m JC_ZIP="$PWD/JapaneseCompanion-mac-arm64.zip" JC_NO_OPEN=1 bash scripts/mac-install.sh > install.log 2>&1 || { tail -c 3000 install.log; exit 1; }; tail -c 1500 install.log
+          JC_MODEL=gemma3:270m JC_ZIP="$PWD/JapaneseAITeacher-mac-arm64.zip" JC_NO_OPEN=1 bash scripts/mac-install.sh > install.log 2>&1 || { tail -c 3000 install.log; exit 1; }; tail -c 1500 install.log
       - name: Модель на месте, где её ищет программа
         run: |
-          engines="$HOME/Library/Application Support/JapaneseCompanion/engines"
+          engines="$HOME/Library/Application Support/JapaneseAITeacher/engines"
           grep -oE 'OLLAMA_MODELS:.{90}|total blobs: [0-9]+' "$engines/ollama-install.log" || true; find "$engines/models/ollama" -maxdepth 3 | head -20; ls -la "$HOME/.ollama" || true
           export OLLAMA_HOST=127.0.0.1:11502 OLLAMA_MODELS="$engines/models/ollama"; "$engines/ollama/ollama" serve >serve.log 2>&1 & sleep 5
-          export OLLAMA_HOST=127.0.0.1:11502; "$HOME/Library/Application Support/JapaneseCompanion/engines/ollama/ollama" list | tee list.txt; grep "total blobs" serve.log; kill %1; grep -q gemma3:270m list.txt
+          export OLLAMA_HOST=127.0.0.1:11502; "$HOME/Library/Application Support/JapaneseAITeacher/engines/ollama/ollama" list | tee list.txt; grep "total blobs" serve.log; kill %1; grep -q gemma3:270m list.txt
       - run: JC_MAC_ENGINES=1 dotnet test tests/JapaneseCompanion.Desktop.Tests --filter "FullyQualifiedName~MacTests" --logger "console;verbosity=detailed"
       - name: Запуск программы и закрытие движков после сбоя
         run: |
-          open "$HOME/Applications/Japanese Companion.app"; sleep 60
-          pgrep -lf "Japanese Companion.app|engines/voicevox/run|engines/ollama/ollama" | cut -c1-160
-          pgrep -f "MacOS/JapaneseCompanion" >/dev/null && pgrep -f engines/voicevox/run >/dev/null
+          open "$HOME/Applications/Japanese AI Teacher.app"; sleep 60
+          pgrep -lf "Japanese AI Teacher.app|engines/voicevox/run|engines/ollama/ollama" | cut -c1-160
+          pgrep -f "MacOS/JapaneseAITeacher" >/dev/null && pgrep -f engines/voicevox/run >/dev/null
           screencapture -x window.png || true
-          pkill -9 -f "MacOS/JapaneseCompanion"; sleep 8
+          pkill -9 -f "MacOS/JapaneseAITeacher"; sleep 8
           if pgrep -lf "engines/voicevox/run|engines/ollama/ollama"; then echo "Движки остались"; exit 1; fi
-          cat "$HOME/Library/Application Support/JapaneseCompanion/logs/"*.log | cut -c1-300 | tail -30
+          cat "$HOME/Library/Application Support/JapaneseAITeacher/logs/"*.log | cut -c1-300 | tail -30
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mac-window, path: window.png, retention-days: 7, if-no-files-found: ignore }

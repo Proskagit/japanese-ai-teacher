@@ -166,6 +166,16 @@ public class UiTests : IDisposable
         var (_, again) = Open(); await Until(() => again.Message is not null); Assert.Contains("восстановлен из копии", again.Message); Assert.Equal(folder, again.Settings.Backup.Folder);
     }
 
+    [Fact]
+    public void Old_data_folder_is_renamed_once()
+    {
+        string old = Path.Combine(dir, "JapaneseCompanion"), now = Path.Combine(dir, "JapaneseAITeacher"); Assert.Equal(now, AppPaths.DataFolder(dir)); AppPaths.RenameOldData(dir); Assert.False(Directory.Exists(now));
+        Directory.CreateDirectory(old); File.WriteAllText(Path.Combine(old, "companion.db"), "1"); Assert.Equal(old, AppPaths.DataFolder(dir));
+        if (OperatingSystem.IsWindows()) using (File.OpenRead(Path.Combine(old, "companion.db"))) { AppPaths.RenameOldData(dir); Assert.Equal(old, AppPaths.DataFolder(dir)); }
+        AppPaths.RenameOldData(dir); Assert.Equal(now, AppPaths.DataFolder(dir)); Assert.Equal("1", File.ReadAllText(Path.Combine(now, "companion.db"))); Assert.False(Directory.Exists(old));
+        Directory.CreateDirectory(old); AppPaths.RenameOldData(dir); Assert.True(File.Exists(Path.Combine(now, "companion.db")));
+    }
+
     [AvaloniaFact]
     public async Task Yandex_disk_asks_for_code()
     {

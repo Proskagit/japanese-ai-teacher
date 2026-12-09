@@ -31,7 +31,7 @@ public class App : Application
 
     public override void Initialize()
     {
-        AvaloniaXamlLoader.Load(this); Name = "Japanese Companion";
+        AvaloniaXamlLoader.Load(this); Name = "Japanese AI Teacher";
         // Hiragino рисует кириллицу слишком широко: русские буквы берём из системного шрифта.
         if (OperatingSystem.IsMacOS()) Resources["JapaneseFont"] = new Avalonia.Media.FontFamily("Helvetica Neue, Hiragino Sans");
     }

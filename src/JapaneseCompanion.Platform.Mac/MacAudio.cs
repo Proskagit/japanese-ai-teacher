@@ -37,7 +37,7 @@ public sealed unsafe class MacMicrophone : IAudioRecorder
     // Запас по краям, чтобы не терять первый и последний слог.
     static readonly TimeSpan Tail = TimeSpan.FromMilliseconds(350);
     const int Rate = 16000, BufferBytes = Rate * 2 / 20;
-    const string NoAccess = "Нет доступа к микрофону. Откройте «Системные настройки» → «Конфиденциальность и безопасность» → «Микрофон» и включите Japanese Companion.";
+    const string NoAccess = "Нет доступа к микрофону. Откройте «Системные настройки» → «Конфиденциальность и безопасность» → «Микрофон» и включите Japanese AI Teacher.";
     nint queue; GCHandle handle; MemoryStream? data;
 
     public IReadOnlyList<string> Microphones => [.. MacDevices.Inputs().Select(d => d.Name)];

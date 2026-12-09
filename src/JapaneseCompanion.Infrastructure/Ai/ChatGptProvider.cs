@@ -19,7 +19,7 @@ namespace JapaneseCompanion.Infrastructure.Ai;
 /// </summary>
 public class ChatGptProvider(HttpClient http, ISecretStore secrets) : IAiProvider
 {
-    public const string ProviderId = "chatgpt";
+    public const string ProviderId = "chatgpt", AppName = "Japanese AI Teacher";
     const string Auth = "https://auth.openai.com", Api = "https://api.openai.com/v1", PlanScope = "chatgpt.tokens.use.direct", Dynamic = "dynamic_agent_client";
     const string TokenUrl = Auth + "/api/accounts/oauth/token", Tokens = "chatgpt", Account = "chatgpt-account", Host = "chatgpt-host";
     static readonly HashSet<string> DeadRefresh = ["invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused"];
@@ -138,10 +138,11 @@ public class ChatGptProvider(HttpClient http, ISecretStore secrets) : IAiProvide
 
     public async Task SignInAsync(Action<string> openBrowser, CancellationToken ct)
     {
-        var host = secrets.Load(Host);
-        if (host is null) secrets.Save(Host, host = $"urn:uuid:{Guid.NewGuid()}");
         var saved = secrets.Load(Account) is { } a ? JsonNode.Parse(a) : null;
-        string requested = (string?)saved?["client_id"] ?? Dynamic, state = Rand(), nonce = Rand(), verifier = Rand();
+        // Имя подключения задаётся при регистрации. Если программу переименовали, регистрируемся заново.
+        bool renamed = saved is not null && (string?)saved["name"] != AppName; var host = renamed ? null : secrets.Load(Host);
+        if (host is null) secrets.Save(Host, host = $"urn:uuid:{Guid.NewGuid()}");
+        string requested = renamed ? Dynamic : (string?)saved?["client_id"] ?? Dynamic, state = Rand(), nonce = Rand(), verifier = Rand();
         var tcp = new TcpListener(IPAddress.Loopback, 0); tcp.Start(); int port = ((IPEndPoint)tcp.LocalEndpoint).Port; tcp.Stop();
         var redirect = $"http://127.0.0.1:{port}/auth/callback";
         using var listener = new HttpListener(); listener.Prefixes.Add(redirect + "/"); listener.Start();
@@ -150,15 +151,15 @@ public class ChatGptProvider(HttpClient http, ISecretStore secrets) : IAiProvide
             ["client_id"] = requested, ["ext_agent_host_id"] = host, ["response_type"] = "code", ["redirect_uri"] = redirect, ["scope"] = $"openid profile email offline_access resource.invoke {PlanScope}",
             ["resource"] = Api, ["state"] = state, ["nonce"] = nonce, ["code_challenge_method"] = "S256", ["code_challenge"] = B64(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)))
         };
-        if (requested == Dynamic) q["agent_name_hint"] = "Japanese Companion";
+        if (requested == Dynamic) q["agent_name_hint"] = AppName;
         openBrowser($"{Auth}/api/accounts/authorize?" + string.Join("&", q.Select(p => $"{p.Key}={Uri.EscapeDataString(p.Value)}")));
 
         HttpListenerContext ctx;
         try { ctx = await listener.GetContextAsync().WaitAsync(TimeSpan.FromMinutes(5), ct); }
         catch (TimeoutException) { throw new AiException(AiError.SignInRequired, "Вход не завершён за 5 минут."); }
         // Запрос читается до ответа: после закрытия ответа он недоступен.
-        var back = ctx.Request.QueryString; var page = "Вход не завершён. Причина показана в Japanese Companion.";
-        try { await FinishAsync(); page = "Вход выполнен. Вернитесь в Japanese Companion."; }
+        var back = ctx.Request.QueryString; var page = "Вход не завершён. Причина показана в Japanese AI Teacher.";
+        try { await FinishAsync(); page = "Вход выполнен. Вернитесь в Japanese AI Teacher."; }
         finally
         {
             // Если вкладку уже закрыли, входу это не мешает.
@@ -182,7 +183,7 @@ public class ChatGptProvider(HttpClient http, ISecretStore secrets) : IAiProvide
             if (!id.IsValid || !id.Claims.TryGetValue("nonce", out var got) || got as string != nonce || !id.Claims.TryGetValue("sub", out var sub)) throw Rejected("подпись не прошла проверку");
             if (saved is not null && (string?)saved["sub"] != sub as string) throw Rejected("это другой аккаунт ChatGPT");
             if (!((string?)t["scope"] ?? "").Split(' ').Contains(PlanScope)) throw new AiException(AiError.NotAllowed, "Вход выполнен, но использование подписки не разрешено.");
-            secrets.Save(Account, new JsonObject { ["client_id"] = client, ["sub"] = sub as string }.ToJsonString());
+            secrets.Save(Account, new JsonObject { ["client_id"] = client, ["sub"] = sub as string, ["name"] = AppName }.ToJsonString());
             t["client_id"] = client; model = null;
             SaveTokens(t, (int?)t["expires_in"]);
         }

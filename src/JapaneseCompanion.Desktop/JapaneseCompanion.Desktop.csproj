@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>$(DesktopFramework)</TargetFramework>
     <OutputType>WinExe</OutputType>
-    <AssemblyName>JapaneseCompanion</AssemblyName>
+    <AssemblyName>JapaneseAITeacher</AssemblyName>
     <RootNamespace>JapaneseCompanion.Desktop</RootNamespace>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>

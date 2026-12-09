@@ -65,7 +65,7 @@ public class BackupTests : IDisposable
     public async Task Folder_keeps_last_copies_and_ignores_empty_progress()
     {
         Assert.False(backup.CopyToFolder(outside)); Assert.Empty(Directory.GetFiles(outside)); await Answer("a"); File.WriteAllText(Path.Combine(outside, "чужой.txt"), "");
-        for (int i = 1; i <= 20; i++) { var f = Path.Combine(outside, $"JapaneseCompanion-{Environment.MachineName}-2020-01-{i:00}.jcbackup"); File.WriteAllText(f, ""); File.SetLastWriteTimeUtc(f, new(2020, 1, i, 0, 0, 0, DateTimeKind.Utc)); }
+        for (int i = 1; i <= 20; i++) { var f = Path.Combine(outside, $"JapaneseAITeacher-{Environment.MachineName}-2020-01-{i:00}.jcbackup"); File.WriteAllText(f, ""); File.SetLastWriteTimeUtc(f, new(2020, 1, i, 0, 0, 0, DateTimeKind.Utc)); }
         Assert.True(backup.CopyToFolder(outside)); Assert.Equal(AppDbFactory.KeepDaily + 1, Directory.GetFiles(outside).Length); Assert.Equal(1, backup.Check(Directory.GetFiles(outside, "*.jcbackup").MaxBy(File.GetLastWriteTimeUtc)!).Answers);
         Assert.Throws<BackupException>(() => backup.CopyToFolder(Path.Combine(outside, "нет")));
     }

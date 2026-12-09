@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/Proskagit/japanese-ai-teacher/main/
 
 Скачается около 10 ГБ: распознавание речи (170 МБ), озвучка VOICEVOX (1.9 ГБ), Ollama (190 МБ), модель Gemma 12B (около 8 ГБ) и сама программа. Если загрузка оборвалась, запустите строку ещё раз. Она же обновляет программу, прогресс при этом сохраняется.
 
-Программа лежит в папке «Программы» вашего пользователя (`~/Applications`), движки — в `~/Library/Application Support/JapaneseCompanion/engines`.
+Программа лежит в папке «Программы» вашего пользователя (`~/Applications`), движки — в `~/Library/Application Support/JapaneseAITeacher/engines`.
 
 ## Первый запуск
 
@@ -32,7 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/Proskagit/japanese-ai-teacher/main/
 - [ ] Вход в ChatGPT, после перезапуска программы он сохранился
 - [ ] После закрытия программы в «Мониторинге системы» нет `ollama` и `run`
 
-Если что-то не работает, пришлите модель Mac, версию macOS, снимок окна и файлы из `~/Library/Application Support/JapaneseCompanion/logs`. Ключей и записей голоса в них нет.
+Если что-то не работает, пришлите модель Mac, версию macOS, снимок окна и файлы из `~/Library/Application Support/JapaneseAITeacher/logs`. Ключей и записей голоса в них нет.
 
 ## Что уже проверено
 

@@ -1,13 +1,13 @@
 #!/bin/bash
-# Установка Japanese Companion на Mac с Apple Silicon. Повторный запуск обновляет программу и докачивает недостающее.
-# Без sudo. Программа: ~/Applications. Движки: ~/Library/Application Support/JapaneseCompanion/engines.
+# Установка Japanese AI Teacher на Mac с Apple Silicon. Повторный запуск обновляет программу и докачивает недостающее.
+# Без sudo. Программа: ~/Applications. Движки: ~/Library/Application Support/JapaneseAITeacher/engines.
 set -euo pipefail
 
 main() {
   local model="${JC_MODEL:-gemma4:12b}" tag="${JC_TAG:-mac-v0.1.0}"
   local repo="https://github.com/Proskagit/japanese-ai-teacher"
-  local engines="$HOME/Library/Application Support/JapaneseCompanion/engines"
-  local app="$HOME/Applications/Japanese Companion.app"
+  local engines="$HOME/Library/Application Support/JapaneseAITeacher/engines"
+  local app="$HOME/Applications/Japanese AI Teacher.app"
   tmp="$engines/tmp"
 
   [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || { echo "Нужен Mac с процессором Apple (M1 и новее)."; exit 1; }
@@ -55,8 +55,8 @@ main() {
 
   echo "4/4 Программа"
   # Скачанное через curl macOS не помечает как файл из браузера, поэтому программа откроется без предупреждения.
-  if [ -n "${JC_ZIP:-}" ]; then cp "$JC_ZIP" "$tmp/app.zip"; else curl -fL --retry 3 --progress-bar -o "$tmp/app.zip" "$repo/releases/download/$tag/JapaneseCompanion-mac-arm64.zip"; fi
-  ditto -x -k "$tmp/app.zip" "$tmp/app"; rm -rf "$app"; mv "$tmp/app/Japanese Companion.app" "$app"
+  if [ -n "${JC_ZIP:-}" ]; then cp "$JC_ZIP" "$tmp/app.zip"; else curl -fL --retry 3 --progress-bar -o "$tmp/app.zip" "$repo/releases/download/$tag/JapaneseAITeacher-mac-arm64.zip"; fi
+  ditto -x -k "$tmp/app.zip" "$tmp/app"; rm -rf "$app"; mv "$tmp/app/Japanese AI Teacher.app" "$app"
   touch "$engines/ready"
   echo "Готово: $app"
   [ -n "${JC_NO_OPEN:-}" ] || open "$app"

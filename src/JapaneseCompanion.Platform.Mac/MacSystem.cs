@@ -70,7 +70,7 @@ static partial class MacDevices
 }
 
 /// <summary>Связка ключей macOS. Прочитанное помним: неподписанную программу система может спрашивать о доступе при каждом чтении.</summary>
-public sealed partial class KeychainSecretStore(string service = "JapaneseCompanion") : ISecretStore
+public sealed partial class KeychainSecretStore(string service = "JapaneseAITeacher") : ISecretStore
 {
     const string Lib = "/System/Library/Frameworks/Security.framework/Security";
     const int NotFound = -25300;

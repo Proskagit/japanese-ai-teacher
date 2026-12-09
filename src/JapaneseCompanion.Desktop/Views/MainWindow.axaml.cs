@@ -35,7 +35,7 @@ public partial class MainWindow : Window
         FilePickerFileType[] copies = [new("Копия прогресса") { Patterns = ["*" + ProgressBackup.Extension, "*.db"] }];
         ExportButton.Click += async (_, _) =>
         {
-            var file = await StorageProvider.SaveFilePickerAsync(new() { Title = "Сохранить копию прогресса", SuggestedFileName = $"Japanese Companion {DateTime.Now:yyyy-MM-dd}{ProgressBackup.Extension}", DefaultExtension = ProgressBackup.Extension[1..], FileTypeChoices = [new("Копия прогресса") { Patterns = ["*" + ProgressBackup.Extension] }] });
+            var file = await StorageProvider.SaveFilePickerAsync(new() { Title = "Сохранить копию прогресса", SuggestedFileName = $"Japanese AI Teacher {DateTime.Now:yyyy-MM-dd}{ProgressBackup.Extension}", DefaultExtension = ProgressBackup.Extension[1..], FileTypeChoices = [new("Копия прогресса") { Patterns = ["*" + ProgressBackup.Extension] }] });
             if (file?.TryGetLocalPath() is { } path) Model?.Settings.Backup.ExportCommand.Execute(path);
         };
         RestoreButton.Click += async (_, _) =>

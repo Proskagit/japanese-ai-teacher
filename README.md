@@ -1,4 +1,4 @@
-# Japanese Companion
+# Japanese AI Teacher
 
 Разговорный тренажёр японского для Windows. Версия для Mac собрана, на живом Mac ещё не проверена: [mac.md](docs/mac.md). Готовы голосовой диалог (фаза 1), память об ошибках, навыках и словах ([фаза 2](docs/phase2.md)), распознанный учебник ([фаза 3](docs/phase3.md)) и ежедневная программа с объяснениями и заданиями ([фаза 4](docs/phase4.md)). Дальше — [план](docs/plan.md).
 
@@ -11,7 +11,7 @@ dotnet build src\JapaneseCompanion.Desktop -c Release
 ```
 
 ```powershell
-Start-Process src\JapaneseCompanion.Desktop\bin\Release\net10.0-windows\JapaneseCompanion.exe
+Start-Process src\JapaneseCompanion.Desktop\bin\Release\net10.0-windows\JapaneseAITeacher.exe
 ```
 
 Нужны .NET 10 SDK и папка `.local` с движками: `ollama/ollama.exe` и модель `gemma4:12b` в `models/ollama`, `voicevox/run.exe`, `models/asr/reazon`. Для импорта учебника ещё `ndlocr` (NDLOCR-Lite) и Python 3.12. Другую папку задаёт переменная `JC_ENGINES`. Приложение само запускает движки и закрывает их, даже после сбоя.

@@ -38,7 +38,7 @@ public class ProgressBackup(AppDbFactory factory)
     {
         if (!Directory.Exists(folder)) throw new BackupException($"Папка для второй копии недоступна: {folder}");
         if (Current().Answers == 0) return false;
-        var name = $"JapaneseCompanion-{Environment.MachineName}-"; Export(Path.Combine(folder, $"{name}{DateTime.Now:yyyy-MM-dd}{Extension}"));
+        var name = $"JapaneseAITeacher-{Environment.MachineName}-"; Export(Path.Combine(folder, $"{name}{DateTime.Now:yyyy-MM-dd}{Extension}"));
         Guard(() => AppDbFactory.Trim(Directory.GetFiles(folder, $"{name}????-??-??{Extension}"), AppDbFactory.KeepDaily)); return true;
     }
 
@@ -90,7 +90,7 @@ public class ProgressBackup(AppDbFactory factory)
         try
         {
             if (Rows(file, "PRAGMA quick_check") is not ["ok"]) throw new BackupException("Файл повреждён.");
-            if (Rows(file, "select name from sqlite_master where type = 'table' and name in ('session', 'turn', 'setting', '__EFMigrationsHistory')").Count != 4) throw new BackupException("Это не копия прогресса Japanese Companion.");
+            if (Rows(file, "select name from sqlite_master where type = 'table' and name in ('session', 'turn', 'setting', '__EFMigrationsHistory')").Count != 4) throw new BackupException("Это не копия прогресса Japanese AI Teacher.");
             var last = Rows(file, "select max(CreatedAt) from turn where Role = 'Learner'")[0];
             return new(int.Parse(Rows(file, "select cast(count(*) as text) from turn where Role = 'Learner'")[0]), last == "" ? null : DateTime.Parse(last, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal));
         }

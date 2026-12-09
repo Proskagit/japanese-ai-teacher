@@ -39,6 +39,9 @@ public class SignInTests
         await p.SignInAsync(u => Browser(u), default);
         Assert.True(p.IsSignedIn); Assert.Contains("oaiapp_1", secrets["chatgpt-account"]);
         await p.SignInAsync(u => { Assert.Contains("client_id=oaiapp_1", u); Assert.DoesNotContain("agent_name_hint", u); Browser(u, "&code=c"); }, default);
+        // Вход, сделанный под прежним именем программы, регистрируется заново.
+        var account = System.Text.Json.Nodes.JsonNode.Parse(secrets["chatgpt-account"])!.AsObject(); account.Remove("name"); secrets["chatgpt-account"] = account.ToJsonString(); var host = secrets["chatgpt-host"];
+        await p.SignInAsync(u => { Assert.Contains("agent_name_hint=Japanese%20AI%20Teacher", u); Browser(u); }, default); Assert.NotEqual(host, secrets["chatgpt-host"]);
     }
 
     [Fact]

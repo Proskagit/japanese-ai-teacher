@@ -8,7 +8,7 @@ public class MacTests(ITestOutputHelper output)
     [Fact]
     public void Keychain_keeps_secret()
     {
-        var service = "JapaneseCompanion-test-" + Guid.NewGuid(); var a = new KeychainSecretStore(service);
+        var service = "JapaneseAITeacher-test-" + Guid.NewGuid(); var a = new KeychainSecretStore(service);
         Assert.Null(a.Load("k")); a.Save("k", "секрет 1"); a.Save("k", "секрет 2"); a.Save("other", new string('x', 8000));
         try { var b = new KeychainSecretStore(service); Assert.Equal("секрет 2", b.Load("k")); Assert.Equal(8000, b.Load("other")!.Length); }
         finally { a.Delete("k"); a.Delete("other"); }

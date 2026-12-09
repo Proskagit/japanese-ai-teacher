@@ -11,10 +11,23 @@ public record LocalHttp(HttpClient Ollama, HttpClient Voicevox);
 
 public record AppPaths(string Data, string Engines)
 {
+    const string Name = "JapaneseAITeacher", OldName = "JapaneseCompanion";
+    static string Root => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+    /// <summary>Программа раньше называлась иначе. Пока прежнюю папку не удалось переименовать, работаем в ней: прогресс важнее имени.</summary>
+    public static string DataFolder(string root) { string now = Path.Combine(root, Name), old = Path.Combine(root, OldName); return !Directory.Exists(now) && Directory.Exists(old) ? old : now; }
+    public static void RenameOldData() => RenameOldData(Root);
+    public static void RenameOldData(string root)
+    {
+        var old = DataFolder(root); if (Path.GetFileName(old) != OldName) return;
+        // Папка занята, например открыта прежняя версия: попробуем при следующем запуске.
+        try { Directory.Move(old, Path.Combine(root, Name)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     /// <summary>Движки ищем в JC_ENGINES, затем в папке .local рядом с приложением и выше.</summary>
     public static AppPaths Find()
     {
-        var data = Environment.GetEnvironmentVariable("JC_DATA") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JapaneseCompanion");
+        var data = Environment.GetEnvironmentVariable("JC_DATA") ?? DataFolder(Root);
         var engines = Environment.GetEnvironmentVariable("JC_ENGINES");
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); engines is null && d is not null; d = d.Parent)
             if (Directory.Exists(Path.Combine(d.FullName, ".local", "models"))) engines = Path.Combine(d.FullName, ".local");
