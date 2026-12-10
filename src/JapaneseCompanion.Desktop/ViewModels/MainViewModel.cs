@@ -218,6 +218,7 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     [RelayCommand] Task TestLessonAsync() => textbook.HasCourse ? StartSceneAsync(CoursePlan.Scene(CoursePlan.Test + textbook.LessonIndex)!) : Task.CompletedTask;
     [RelayCommand] Task StartDailyAsync() => StartSceneAsync(CoursePlan.Scene(CoursePlan.Daily)!);
     [RelayCommand] Task StartDiagnosticAsync() => StartSceneAsync(CoursePlan.Scene(CoursePlan.Diagnostic)!);
+    [RelayCommand] Task StartFreeChatAsync() => StartSceneAsync(Scenes.Free);
     async Task<ProgressViewModel> ProgressAsync() => new(await memory.LoadAsync(), await course.StatesAsync());
 
     /// <summary>Объяснение прочитано, показать следующий шаг.</summary>

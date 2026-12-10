@@ -18,6 +18,9 @@
           <Button Classes="nav action-tertiary" HorizontalAlignment="Stretch" Classes.selected="{Binding ShowTextbook}" ToolTip.Tip="Страницы учебника, проверка распознанного текста и занятия по уроку" Command="{Binding ToggleTextbookCommand}">
             <StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconBook}" /><TextBlock Text="Учебник" /></StackPanel>
           </Button>
+          <Button Classes="nav action-secondary" HorizontalAlignment="Stretch" ToolTip.Tip="Начать разговор без формы и сценария. Работает с выбранным в настройках преподавателем." IsEnabled="{Binding CanStart}" Command="{Binding StartFreeChatCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconChat}" /><TextBlock Text="Свободный разговор" /></StackPanel>
+          </Button>
         </StackPanel>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
           <StackPanel Spacing="1">

@@ -26,6 +26,6 @@ public record Scene(string Id, string Title, string Goal, string Partner, Line[]
 {
     public Line First => Lines[0];
     /// <summary>Своя сцена ученика: без подготовленных реплик, разговор свободный.</summary>
-    public bool IsFree => Id.StartsWith(CustomScene.Prefix);
+    public bool IsFree => Id == Scenes.FreeId || Id.StartsWith(CustomScene.Prefix);
     public Line Find(string id) => Lines.First(l => l.Id == id);
 }

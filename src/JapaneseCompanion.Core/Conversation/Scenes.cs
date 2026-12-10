@@ -8,6 +8,9 @@ namespace JapaneseCompanion.Core.Conversation;
 /// </summary>
 public static class Scenes
 {
+    public const string FreeId = "free-chat";
+    public static readonly Scene Free = new(FreeId, "Свободный разговор", "Поговорить на любую тему по-японски", "друг-японец", [], []);
+
     public static readonly Aside Repeat = new("repeat", "もういちど|もういっかい|^わかりません$|ゆっくり",
         new("すみません、もう一度お願いします。", "すみません、もういちど おねがいします。", "Извините, ещё раз, пожалуйста."));
 
@@ -245,6 +248,6 @@ public static class Scenes
     ]);
 
     public static readonly IReadOnlyList<Scene> All = [Cafe, Station, Shop, Meeting, Hotel, Restaurant, Directions, Pharmacy];
-    public static Scene Find(string id) => id.StartsWith(CustomScene.Prefix) ? CustomScenes.Find(id) ?? CustomScenes.Missing(id)
+    public static Scene Find(string id) => id == FreeId ? Free : id.StartsWith(CustomScene.Prefix) ? CustomScenes.Find(id) ?? CustomScenes.Missing(id)
         : LessonPractice.Lesson(id) is { } n ? LessonPractice.Scene(n) : CoursePlan.Scene(id) ?? All.First(s => s.Id == id);
 }
