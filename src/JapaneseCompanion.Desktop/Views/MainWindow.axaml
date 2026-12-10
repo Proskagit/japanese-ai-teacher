@@ -372,6 +372,7 @@
               <ComboBox ItemsSource="{Binding LessonNames}" SelectedIndex="{Binding LessonIndex}" MinWidth="130" />
               <TextBox Text="{Binding Query}" PlaceholderText="Поиск: кандзи или кана" Width="220" FontFamily="{DynamicResource JapaneseFont}" />
               <Button Classes="action-primary" Content="Заниматься по уроку" IsEnabled="{Binding Lesson, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).StartLessonCommand}" />
+              <Button Classes="action-secondary" Content="Устная практика" IsVisible="{Binding CanStartPicturePractice}" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).StartLessonConversationCommand}" />
               <Button Classes="action-review" Content="Проверить себя" IsVisible="{Binding HasCourse}" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).TestLessonCommand}" />
             </StackPanel>
           </StackPanel>
@@ -404,6 +405,49 @@
               </ScrollViewer>
             </Grid>
           </Grid>
+        </Grid>
+      </Border>
+      <Border Grid.RowSpan="4" IsVisible="{Binding Textbook.PicturePracticeActive}" Background="{DynamicResource PageBrush}" Padding="20">
+        <Grid DataContext="{Binding Textbook}" x:DataType="vm:TextbookViewModel" RowDefinitions="Auto,*,Auto">
+          <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,12">
+            <StackPanel><TextBlock Text="Задания с картинками · урок 6" FontSize="22" FontWeight="SemiBold" /><TextBlock Text="Страница 51 учебника · PDF не копируется в приложение" Classes="muted" /></StackPanel>
+            <TextBlock Grid.Column="1" Text="{Binding PictureProgress}" VerticalAlignment="Center" Margin="8" />
+            <Button Grid.Column="2" Content="Закончить" Classes="accent" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).StopPicturePracticeCommand}" />
+          </Grid>
+          <Grid Grid.Row="1" ColumnDefinitions="2*,3*" ColumnSpacing="18" IsVisible="{Binding !PicturePracticeFinished}">
+            <StackPanel Spacing="12" MaxWidth="520">
+              <TextBlock Text="{Binding PictureTitle}" FontSize="19" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding PictureInstruction}" TextWrapping="Wrap" />
+              <Border Background="{DynamicResource CardBrush}" CornerRadius="10" Padding="12">
+                <StackPanel Spacing="5"><TextBlock Classes="muted" Text="Образец" /><TextBlock Text="{Binding PictureSample}" FontFamily="{DynamicResource JapaneseFont}" TextWrapping="Wrap" FontSize="16" /></StackPanel>
+              </Border>
+              <TextBlock Text="{Binding PicturePrompt}" FontFamily="{DynamicResource JapaneseFont}" TextWrapping="Wrap" FontSize="18" />
+              <TextBlock Classes="muted" FontSize="12" Text="Ответ произносите или пишите по-японски. Русская кнопка распознаёт русскую речь." TextWrapping="Wrap" />
+              <Border IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Background="{DynamicResource NoticeBrush}" CornerRadius="8" Padding="10"><TextBlock Text="{Binding Message}" TextWrapping="Wrap" /></Border>
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <TextBox x:Name="PictureInputBox" Text="{Binding $parent[Window].((vm:MainViewModel)DataContext).Input}" FontFamily="{DynamicResource JapaneseFont}" FontSize="19" VerticalContentAlignment="Center" PlaceholderText="Скажите или напишите ответ" MaxLength="{x:Static vm:MainViewModel.MaxInput}" />
+                <StackPanel Grid.Column="1" Width="140" Spacing="5" Margin="8,0">
+                  <Button x:Name="PictureMicButton" Classes="mic ja" IsEnabled="{Binding $parent[Window].((vm:MainViewModel)DataContext).CanRecord}" ToolTip.Tip="Записать ответ по-японски"><StackPanel Orientation="Horizontal" Spacing="5"><Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconMic}" /><TextBlock Text="日本語" /></StackPanel></Button>
+                  <Button x:Name="PictureRuMicButton" Classes="mic ru" IsEnabled="{Binding $parent[Window].((vm:MainViewModel)DataContext).CanRecord}" ToolTip.Tip="Распознать русскую подсказку или фразу"><StackPanel Orientation="Horizontal" Spacing="5"><Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconMic}" /><TextBlock Text="По-русски" /></StackPanel></Button>
+                </StackPanel>
+                <Button Grid.Column="2" Classes="accent" Content="Ответить" IsEnabled="{Binding $parent[Window].((vm:MainViewModel)DataContext).CanSend}" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).SendCommand}" Padding="16,0" />
+              </Grid>
+            </StackPanel>
+            <ScrollViewer Grid.Column="1"><Viewbox Stretch="Uniform" VerticalAlignment="Top" MaxHeight="570">
+              <Canvas Width="1000" Height="{Binding ImageHeight}">
+                <Image Source="{Binding PageImage}" Width="1000" Height="{Binding ImageHeight}" />
+                <Border IsVisible="{Binding ShowFrame}" Canvas.Left="{Binding FrameX}" Canvas.Top="{Binding FrameY}" Width="{Binding FrameWidth}" Height="{Binding FrameHeight}" BorderBrush="#F04AA6" BorderThickness="5" CornerRadius="8" />
+              </Canvas>
+            </Viewbox></ScrollViewer>
+          </Grid>
+          <Border Grid.Row="1" IsVisible="{Binding PicturePracticeFinished}" Background="{DynamicResource CardBrush}" CornerRadius="14" Padding="24" MaxWidth="560" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <StackPanel Spacing="12">
+              <TextBlock Text="Все четыре упражнения пройдены!" FontSize="22" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+              <Button Content="Пройти ещё раз" Classes="action-primary" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).RestartPicturePracticeCommand}" HorizontalAlignment="Left" />
+              <Button Content="Продолжить устную практику" Classes="action-secondary" IsVisible="{Binding CanStartPicturePractice}" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).StartLessonConversationCommand}" HorizontalAlignment="Left" />
+            </StackPanel>
+          </Border>
         </Grid>
       </Border>
     </Grid>

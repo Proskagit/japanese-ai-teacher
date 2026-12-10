@@ -24,9 +24,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        InputBox.TextChanged += (_, _) => ConvertInput();
+        InputBox.TextChanged += (_, _) => ConvertInput(InputBox);
+        PictureInputBox.TextChanged += (_, _) => ConvertInput(PictureInputBox);
         // До TextBox: сам он Enter не отдаёт.
         InputBox.AddHandler(KeyDownEvent, (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Model?.SendCommand.Execute(null); } }, RoutingStrategies.Tunnel);
+        PictureInputBox.AddHandler(KeyDownEvent, (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Model?.SendCommand.Execute(null); } }, RoutingStrategies.Tunnel);
         BuildKeyboard();
         // Запись, пока зажата кнопка «Говорить» или колёсико мыши в любом месте окна. Обработчики туннельные: Button сам съедает нажатие.
         foreach (var (button, language) in new[] { (MicButton, SpeechLanguage.Japanese), (RuMicButton, SpeechLanguage.Russian) })
@@ -34,6 +36,12 @@ public partial class MainWindow : Window
             button.AddHandler(PointerPressedEvent, (_, e) => { if (e.GetCurrentPoint(button).Properties.IsLeftButtonPressed && button.IsEffectivelyEnabled) { e.Handled = true; e.Pointer.Capture(button); Model?.PressMic(language); } }, RoutingStrategies.Tunnel);
             button.AddHandler(PointerReleasedEvent, (_, e) => { if (e.InitialPressMouseButton == MouseButton.Left) { e.Handled = true; e.Pointer.Capture(null); Model?.ReleaseMic(); } }, RoutingStrategies.Tunnel);
             button.Click += (_, _) => Model?.ToggleRecordingCommand.Execute(language); // клавиатура: пробел или Enter на кнопке
+        }
+        foreach (var (button, language) in new[] { (PictureMicButton, SpeechLanguage.Japanese), (PictureRuMicButton, SpeechLanguage.Russian) })
+        {
+            button.AddHandler(PointerPressedEvent, (_, e) => { if (e.GetCurrentPoint(button).Properties.IsLeftButtonPressed && button.IsEffectivelyEnabled) { e.Handled = true; e.Pointer.Capture(button); Model?.PressMic(language); } }, RoutingStrategies.Tunnel);
+            button.AddHandler(PointerReleasedEvent, (_, e) => { if (e.InitialPressMouseButton == MouseButton.Left) { e.Handled = true; e.Pointer.Capture(null); Model?.ReleaseMic(); } }, RoutingStrategies.Tunnel);
+            button.Click += (_, _) => Model?.ToggleRecordingCommand.Execute(language);
         }
         AddHandler(PointerPressedEvent, (_, e) => { if (e.GetCurrentPoint(this).Properties.IsMiddleButtonPressed) { e.Handled = true; Model?.PressMic(SpeechLanguage.Japanese); } }, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, (_, e) => { if (e.InitialPressMouseButton == MouseButton.Middle) { e.Handled = true; Model?.ReleaseMic(); } }, RoutingStrategies.Tunnel);
@@ -112,13 +120,13 @@ public partial class MainWindow : Window
         _ = m.TranslatePartAsync(text, text[from..to]);
     }
 
-    void ConvertInput()
+    void ConvertInput(TextBox box)
     {
-        if (Model is not { } m || InputBox.Text is not { Length: > 0 } text) return;
+        if (Model is not { } m || box.Text is not { Length: > 0 } text) return;
         var converted = RomajiConverter.Convert(text, m.KanaMode);
         if (converted == text) return;
-        int caret = RomajiConverter.Convert(text[..Math.Min(InputBox.CaretIndex, text.Length)], m.KanaMode).Length;
-        InputBox.Text = converted; InputBox.CaretIndex = Math.Min(caret, converted.Length);
+        int caret = RomajiConverter.Convert(text[..Math.Min(box.CaretIndex, text.Length)], m.KanaMode).Length;
+        box.Text = converted; box.CaretIndex = Math.Min(caret, converted.Length);
     }
 
     void BuildKeyboard()

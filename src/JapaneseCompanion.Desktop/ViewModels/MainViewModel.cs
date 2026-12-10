@@ -80,7 +80,7 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     public bool CanContinue(Turn t) => IsLast(t) && IsIntro;
     public bool CanGiveUp(Turn t) => IsLast(t) && Step is { } s && !CourseRunner.IsIntro(s);
     public bool CanTalk => !IsHistory && current?.Status == SessionStatus.Active;
-    public bool CanRecord => CanTalk && (!IsIntro || CourseRunner.IsRepeat(Step)) && !IsBusy && !IsRecognizing && !HasPending;
+    public bool CanRecord => (textbook.PicturePracticeActive ? !textbook.PicturePracticeFinished : CanTalk && (!IsIntro || CourseRunner.IsRepeat(Step)) && !HasPending) && !IsBusy && !IsRecognizing;
     public bool CanSend => CanRecord && !IsRecording && !string.IsNullOrWhiteSpace(Input);
     public bool CanStart => !IsBusy && !IsRecording && !IsRecognizing;
     /// <summary>Запись идёт, пока зажата кнопка «Говорить» или колёсико мыши. На Mac без колёсика есть ⌘D.</summary>
@@ -210,7 +210,11 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     [RelayCommand] async Task ToggleProgressAsync() { bool open = Progress is null; CloseScreens(); if (open) Progress = await ProgressAsync(); }
     [RelayCommand] async Task ToggleTextbookAsync() { bool open = !ShowTextbook; CloseScreens(); ShowTextbook = open; if (open) await textbook.LoadAsync(); }
     [RelayCommand] async Task OpenSourceAsync(TurnViewModel t) { if (t.Turn.SourcePage is not { } page) return; CloseScreens(); ShowTextbook = true; await textbook.OpenPageAsync(page); }
-    [RelayCommand] Task StartLessonAsync() => textbook.Lesson is { } n ? StartSceneAsync(LessonPractice.Scene(n)) : Task.CompletedTask;
+    [RelayCommand] Task StartLessonAsync() => textbook.Lesson is { } n ? n == Lesson6PicturePractice.Lesson ? StartPicturePracticeAsync() : StartSceneAsync(LessonPractice.Scene(n)) : Task.CompletedTask;
+    [RelayCommand] Task StartLessonConversationAsync() => textbook.Lesson is { } n ? StartSceneAsync(LessonPractice.Scene(n)) : Task.CompletedTask;
+    async Task StartPicturePracticeAsync() { if (!CanStart) return; ClearInput(); await textbook.StartPicturePracticeAsync(); Changed(); }
+    [RelayCommand] async Task RestartPicturePracticeAsync() { if (!CanStart) return; ClearInput(); await textbook.RestartPicturePracticeAsync(); Changed(); }
+    [RelayCommand] void StopPicturePractice() { textbook.StopPicturePractice(); ClearInput(); Changed(); }
     [RelayCommand] Task TestLessonAsync() => textbook.HasCourse ? StartSceneAsync(CoursePlan.Scene(CoursePlan.Test + textbook.LessonIndex)!) : Task.CompletedTask;
     [RelayCommand] Task StartDailyAsync() => StartSceneAsync(CoursePlan.Scene(CoursePlan.Daily)!);
     [RelayCommand] Task StartDiagnosticAsync() => StartSceneAsync(CoursePlan.Scene(CoursePlan.Diagnostic)!);
@@ -228,7 +232,7 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     }
 
     [RelayCommand] Task GiveUpAsync(TurnViewModel t) { if (!CanGiveUp(t.Turn) || !CanRecord || IsRecording) return Task.CompletedTask; rawAsr = null; Input = CourseRunner.GiveUp; return SendAsync(); }
-    void CloseScreens() { ShowSettings = ShowTextbook = ShowSceneForm = false; Progress = null; }
+    void CloseScreens() { textbook.StopPicturePractice(); ShowSettings = ShowTextbook = ShowSceneForm = false; Progress = null; }
 
     async Task LoadScenesAsync()
     {
@@ -300,8 +304,13 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     [RelayCommand]
     async Task SendAsync()
     {
-        if (!CanSend || current is null) return;
+        if (!CanSend) return;
         var text = RomajiConverter.Convert(Input.Trim(), KanaMode, true);
+        if (textbook.PicturePracticeActive)
+        {
+            textbook.SubmitPictureAnswer(text); ClearInput(); Changed(); return;
+        }
+        if (current is null) return;
         IsBusy = true;
         Turn turn;
         try { turn = await dialogue.AddLearnerTurnAsync(current, text, rawAsr, Turns.LastOrDefault(t => t.IsPartner)?.HintSeen == true); } finally { IsBusy = false; }
