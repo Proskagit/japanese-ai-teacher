@@ -4,7 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      release: { description: "Выпустить после проверки, например mac-v0.1.2. Пусто — только проверка.", required: false, default: "" }
+      release: { description: "Общий выпуск для Windows и Mac, например v0.1.4. Пусто — только проверка.", required: false, default: "" }
 permissions: { contents: read }
 jobs:
   test:
@@ -130,10 +130,10 @@ jobs:
           Start-Process "$app\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALL' -Wait; Wait-Gone $data
           if (Test-Path $data) { throw 'Data left after /ALL' }
 
-  # Выпуск mac-vX.Y.Z или win-vX.Y.Z: по тегу или кнопкой «Run workflow» с полем release. Только после установки с нуля на обеих системах и только владельцем.
+  # Общий выпуск vX.Y.Z содержит установщик Windows и архив Mac. Только после чистой установки на обеих системах.
   release:
     needs: [test, mac-install, windows-install]
-    if: startsWith(github.ref, 'refs/tags/mac-v') || startsWith(github.ref, 'refs/tags/win-v') || startsWith(inputs.release, 'mac-v') || startsWith(inputs.release, 'win-v')
+    if: startsWith(github.ref, 'refs/tags/v') || startsWith(inputs.release, 'v')
     runs-on: ubuntu-latest
     permissions: { contents: write }
     env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.release || github.ref_name }}" }
@@ -141,27 +141,35 @@ jobs:
       - run: git clone -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" . && git fetch -q origin "$GITHUB_REF" && git checkout -q FETCH_HEAD
       - name: Версия в скриптах совпадает с тегом
         run: |
-          v="${TAG#*-v}"
-          case "$TAG" in
-            mac-v*) grep -q "version=\"\${1:-$v}\"" scripts/mac-app.sh && grep -q "JC_TAG:-$TAG}" scripts/mac-install.sh ;;
-            win-v*) grep -q "\$Version = '$v'" scripts/windows-app.ps1 && grep -q "define AppVersion \"$v\"" scripts/windows-setup.iss ;;
-          esac || { echo "Версия в scripts/ не равна $TAG"; exit 1; }
+          v="${TAG#v}"
+          grep -q "version=\"\${1:-$v}\"" scripts/mac-app.sh && grep -q "JC_TAG:-$TAG}" scripts/mac-install.sh && grep -q "\$Version = '$v'" scripts/windows-app.ps1 && grep -q "define AppVersion \"$v\"" scripts/windows-setup.iss || { echo "Версия в scripts/ не равна $TAG"; exit 1; }
       - uses: actions/download-artifact@v5
-        with: { name: "${{ startsWith(inputs.release || github.ref_name, 'mac-v') && 'mac-app' || 'win-app' }}" }
+        with: { name: win-app }
+      - uses: actions/download-artifact@v5
+        with: { name: mac-app }
       - run: |
-          v="${TAG#*-v}"
-          if [ "${TAG%%-*}" = mac ]; then
-            title="Mac $v (проверочная)"; file=JapaneseAITeacher-mac-arm64.zip; doc=mac.md
-            how='```bash
+          v="${TAG#v}"
+          win=JapaneseAITeacher-Setup-win-x64.exe
+          mac=JapaneseAITeacher-mac-arm64.zip
+          title="Japanese AI Teacher $v (проверочная)"
+          cat > notes.md <<EOF
+          Проверочная сборка $v. Установка с нуля проверена на Windows и Mac.
+
+          ## Windows
+          Скачайте $win из ассетов ниже и запустите. Программа устанавливается для текущего пользователя без прав администратора. При первом запуске она скачает движки и модель (около 12 ГБ). Обновление: закройте программу и запустите новый установщик; ваши занятия сохранятся.
+          Подробности: [Установка Windows](https://github.com/Proskagit/japanese-ai-teacher/blob/main/docs/windows.md).
+
+          ## Mac (Apple Silicon)
+          Вариант 1: скачайте $mac, распакуйте и переместите приложение в Applications. При первом запуске экран «Подготовка» сам скачает движки и модель.
+
+          Вариант 2 — программа, движки и модель одной командой:
+          \`\`\`bash
           curl -fsSL https://raw.githubusercontent.com/Proskagit/japanese-ai-teacher/main/scripts/mac-install.sh | bash
-          ```'
-          else
-            title="Windows $v (проверочная)"; file=JapaneseAITeacher-Setup-win-x64.exe; doc=windows.md
-            how="Скачайте $file ниже и запустите. Движки программа скачает сама при первом запуске."
-          fi
-          printf '%s\n\n%s\n\n%s\n\n%s\n' "Проверочная сборка: установка с нуля проверена на сервере GitHub." "Установка и обновление:" "$how" "Подробности: [docs/$doc]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/docs/$doc). Учебника и чьих-либо данных в сборке нет." > notes.md
-          # Выпуск мог создать владелец на сайте вместе с тегом: тогда только прикладываем программу.
-          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then gh release upload "$TAG" "$file" -R "$GITHUB_REPOSITORY" --clobber
-          # Запуск кнопкой «Run workflow»: тег ставится на проверенный коммит.
-          elif [ "$GITHUB_REF" = "refs/tags/$TAG" ]; then gh release create "$TAG" "$file" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "$title" --notes-file notes.md
-          else gh release create "$TAG" "$file" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "$title" --notes-file notes.md; fi
+          \`\`\`
+          Подробности: [Установка Mac](https://github.com/Proskagit/japanese-ai-teacher/blob/main/docs/mac.md).
+
+          В сборках нет учебника и пользовательских данных.
+          EOF
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then gh release upload "$TAG" "$win" "$mac" -R "$GITHUB_REPOSITORY" --clobber
+          elif [ "$GITHUB_REF" = "refs/tags/$TAG" ]; then gh release create "$TAG" "$win" "$mac" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "$title" --notes-file notes.md
+          else gh release create "$TAG" "$win" "$mac" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "$title" --notes-file notes.md; fi

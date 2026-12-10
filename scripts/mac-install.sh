@@ -4,7 +4,7 @@
 set -euo pipefail
 
 main() {
-  local model="${JC_MODEL:-gemma4:12b}" tag="${JC_TAG:-mac-v0.1.3}"
+  local model="${JC_MODEL:-gemma4:12b}" tag="${JC_TAG:-v0.1.4}"
   local repo="https://github.com/Proskagit/japanese-ai-teacher"
   local engines="$HOME/Library/Application Support/JapaneseAITeacher/engines"
   local app="$HOME/Applications/Japanese AI Teacher.app"

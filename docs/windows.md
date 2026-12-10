@@ -4,7 +4,7 @@
 
 ## Установка
 
-1. Скачайте `JapaneseAITeacher-Setup-win-x64.exe` (около 80 МБ) со страницы последнего выпуска `win-v…`: https://github.com/Proskagit/japanese-ai-teacher/releases
+1. Откройте страницу последнего общего выпуска `v…` и скачайте `JapaneseAITeacher-Setup-win-x64.exe` (около 80 МБ): https://github.com/Proskagit/japanese-ai-teacher/releases. В одном выпуске также лежит Mac-версия.
 2. Запустите его. У программы нет подписи Microsoft, поэтому Windows может показать синее окно «Windows защитил ваш компьютер»: нажмите «Подробнее» → «Выполнить в любом случае».
 3. Установщик ставит программу для текущего пользователя и создаёт ярлык «Japanese AI Teacher» в меню «Пуск», по желанию и на рабочем столе.
 

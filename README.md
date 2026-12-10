@@ -6,7 +6,7 @@
 
 ## Установка
 
-Windows: установщик `JapaneseAITeacher-Setup-win-x64.exe` со страницы [выпусков](https://github.com/Proskagit/japanese-ai-teacher/releases). Движки программа скачивает сама при первом запуске. Подробности в [windows.md](docs/windows.md).
+Последний общий [выпуск](https://github.com/Proskagit/japanese-ai-teacher/releases) содержит оба ассета: Windows-установщик `JapaneseAITeacher-Setup-win-x64.exe` и Mac-архив `JapaneseAITeacher-mac-arm64.zip`. Инструкции: [Windows](docs/windows.md), [Mac](docs/mac.md).
 
 Mac: [mac.md](docs/mac.md).
 

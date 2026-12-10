@@ -1,7 +1,7 @@
 #!/bin/bash
-# Собирает dist/JapaneseAITeacher-mac-arm64.zip. Запускать на Mac из корня проекта: scripts/mac-app.sh 0.1.2
+# Собирает dist/JapaneseAITeacher-mac-arm64.zip. Запускать на Mac из корня проекта: scripts/mac-app.sh 0.1.4
 set -euo pipefail
-version="${1:-0.1.3}"
+version="${1:-0.1.4}"
 app="dist/Japanese AI Teacher.app"
 rm -rf dist && mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 dotnet publish src/JapaneseCompanion.Desktop -c Release -r osx-arm64 --self-contained -p:DebugType=none -o "$app/Contents/MacOS"
