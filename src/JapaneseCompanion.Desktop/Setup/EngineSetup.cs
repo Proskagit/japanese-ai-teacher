@@ -210,12 +210,12 @@ public class EngineSetup(string engines, IReadOnlyList<SetupPart> parts, Downloa
     public static EngineSetup Create(AppPaths paths, string model, Func<CancellationToken, Task<Uri>> startOllama)
     {
         bool win = OperatingSystem.IsWindows();
-        const string hf = "https://huggingface.co/reazon-research/reazonspeech-k2-v2/resolve/main", ru = "https://huggingface.co/alphacep/vosk-model-small-ru/resolve/main", wh = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/main";
+        const string hf = "https://huggingface.co/reazon-research/reazonspeech-k2-v2/resolve/main", ru = "https://huggingface.co/alphacep/vosk-model-small-ru/resolve/main";
         static string Asr(params string[] p) => Path.Combine(["models", "asr", .. p]);
-        // Русские слова внутри японской фразы: Vosk small ru (Apache-2.0) и определитель языка Whisper base (MIT).
+        // Японская речь: ReazonSpeech k2 v2, русская (кнопка «По-русски»): Vosk small ru, обе Apache-2.0.
         var list = new List<SetupPart>
         {
-            new FilesPart("Распознавание речи", 360 * MB,
+            new FilesPart("Распознавание речи", 190 * MB,
                 ($"{hf}/encoder-epoch-99-avg-1.int8.onnx", Asr("reazon", "encoder-epoch-99-avg-1.int8.onnx"), "2C7BD08A8A99F9DDD0D9E458456577B1F6279214E51426F114F9ECED44C54E1D"),
                 ($"{hf}/decoder-epoch-99-avg-1.onnx", Asr("reazon", "decoder-epoch-99-avg-1.onnx"), "58B18211AE06265466BFA17172DAB574DF94F76C8BCB61A3640C28BA860E4124"),
                 ($"{hf}/joiner-epoch-99-avg-1.int8.onnx", Asr("reazon", "joiner-epoch-99-avg-1.int8.onnx"), "49CC7EA1D3D35A40A27442DB5E89996DA64BF0E683A903DCE76E99E57A12E4DE"),
@@ -223,9 +223,7 @@ public class EngineSetup(string engines, IReadOnlyList<SetupPart> parts, Downloa
                 ($"{ru}/am/encoder.int8.onnx", Asr("ru", "encoder.int8.onnx"), "75653125BF3621D86A2B140FFD84A1C3B7610FC8CD49F2B6D70CF5786BE0D085"),
                 ($"{ru}/am/decoder.int8.onnx", Asr("ru", "decoder.int8.onnx"), "435752764FB93C3E3E8D2537B9D008700114C7E126461E7808DE30EF4AED4696"),
                 ($"{ru}/am/joiner.int8.onnx", Asr("ru", "joiner.int8.onnx"), "A93E0AFC2C82E94D366157B4A8B5F4CBA6973DDEA8F36AC94010B430BE7823F1"),
-                ($"{ru}/lang/tokens.txt", Asr("ru", "tokens.txt"), "93BBBC0BAE6B78C0BBB743D4AA9FDED3BB5FF3AAC5F0200E3A769A5A05E0FDF6"),
-                ($"{wh}/base-encoder.int8.onnx", Asr("lang", "base-encoder.int8.onnx"), "0B8FB1304B6109976038EFFF5ACE81720E00386F3FF6B54EE8C75291CA0A1E11"),
-                ($"{wh}/base-decoder.int8.onnx", Asr("lang", "base-decoder.int8.onnx"), "9759D217388A01B3A4C7C15533201067B48AE819C4DAAFC8624E64B9409DC02D")),
+                ($"{ru}/lang/tokens.txt", Asr("ru", "tokens.txt"), "93BBBC0BAE6B78C0BBB743D4AA9FDED3BB5FF3AAC5F0200E3A769A5A05E0FDF6")),
             // Файл .vvpp — обычный zip с движком; для Mac движок лежит в 7z.
             win ? new ArchivePart("Озвучка VOICEVOX", 2 * GB, "https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/voicevox_engine-windows-cpu-0.26.2.vvpp", "82B65585A733AFC8BC8FE48AF998F0145AF88936835FF6CE73DC7254CA74A5D2", "voicevox", "run.exe", true)
                 : new ArchivePart("Озвучка VOICEVOX", 1900 * MB, "https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/voicevox_engine-macos-arm64-0.26.2.7z.001", "60AA5610682960AA74E4F1ABC17A1D014C67CD569F116A37E65E6ED0BF6EB1FD", "voicevox", "run", true),

@@ -41,7 +41,11 @@ public partial class TurnViewModel(Turn turn, MainViewModel owner, bool live) : 
     public bool CanRetry => live && turn.Status == TurnStatus.Pending && !owner.IsBusy;
     public bool CanRedo => live && owner.CanRedo(turn);
     public bool IsRetried => turn.Retried;
-    public string? Source => turn.Source is { } s ? turn.Step is null ? $"Вопрос AI по учебнику: {s}" : $"Эта тема в учебнике: {s}. Объяснение и задания составлены для приложения." : null;
+    public string? Source => turn.Source is { } s ? turn.Step is null ? $"Вопрос AI по учебнику: {s}" : $"Учебник: {s} · объяснение и задания составлены для приложения" : null;
+    /// <summary>Кнопка страницы: «Стр. 48», если печатный номер известен.</summary>
+    public string PageText => turn.Source is { } s && System.Text.RegularExpressions.Regex.Match(s, @"с\. (\d+)") is { Success: true } m ? $"Стр. {m.Groups[1].Value}" : "Страница";
+    public string PlayText => owner.PlayingText is { } p && p == turn.Ja ? "Стоп" : "Слушать";
+    public void PlayingChanged() => OnPropertyChanged(nameof(PlayText));
     public string? HintKana => turn.HintKana;
     public string? HintRomaji => turn.HintKana is { } h ? PhraseDiff.Romaji(h) : null;
     public string HintRu => $"— {turn.HintRu}";

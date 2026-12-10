@@ -3,7 +3,7 @@ using JapaneseCompanion.Infrastructure.Japanese;
 
 public class SpeechTests
 {
-    class Heard(string text) : ISpeechToText { public Task<string> TranscribeAsync(AudioClip a, CancellationToken ct) => Task.FromResult(text); }
+    class Heard(string text) : ISpeechToText { public Task<string> TranscribeAsync(AudioClip a, SpeechLanguage language, CancellationToken ct) => Task.FromResult(text); }
     static AudioClip Loud => new([.. Enumerable.Range(0, 32000).SelectMany(i => BitConverter.GetBytes((short)(i % 2 == 0 ? 8000 : -8000)))], 16000);
 
     [Theory]

@@ -30,6 +30,21 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     public ObservableCollection<TurnViewModel> Turns { get; } = [];
     public ObservableCollection<HistoryItem> History { get; } = [];
     public ObservableCollection<EngineViewModel> Engines { get; } = [];
+    /// <summary>Одна строка вместо списка движков: подробности видны, только если что-то не готово.</summary>
+    public bool EnginesReady => Engines.Count > 0 && Engines.All(e => e.State == EngineState.Ready);
+    public bool EnginesFailed => Engines.Any(e => e.IsFailed);
+    public bool EnginesStarting => !EnginesReady && !EnginesFailed;
+    public string EnginesText => EnginesReady ? "Движки готовы" : EnginesFailed ? "Не всё запустилось" : "Движки запускаются…";
+    public string EnginesDetails => string.Join("\n", Engines.Select(e => e.Text));
+
+    /// <summary>В меню видны первые сцены, остальные — по «Ещё».</summary>
+    public const int ShownScenes = 4;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(VisibleScenes), nameof(MoreScenesText))] public partial bool ShowAllScenes { get; set; }
+    public IEnumerable<Scene> VisibleScenes => ShowAllScenes ? SceneList : SceneList.Take(ShownScenes);
+    public bool HasMoreScenes => SceneList.Count > ShownScenes;
+    public string MoreScenesText => ShowAllScenes ? "Свернуть" : $"Ещё {SceneList.Count - ShownScenes} {Plural(SceneList.Count - ShownScenes)}";
+    static string Plural(int n) => (n % 10, n % 100) switch { (1, not 11) => "сцена", (>= 2 and <= 4, < 10 or > 20) => "сцены", _ => "сцен" };
+    [RelayCommand] void ToggleScenes() => ShowAllScenes = !ShowAllScenes;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend))] public partial string Input { get; set; } = "";
     [ObservableProperty] public partial string? Message { get; set; }
@@ -37,7 +52,10 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     [ObservableProperty] public partial string? Goal { get; set; }
     [ObservableProperty] public partial string? Heard { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend), nameof(CanRecord), nameof(CanStart))] public partial bool IsBusy { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend), nameof(MicText), nameof(CanStart))] public partial bool IsRecording { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend), nameof(MicText), nameof(RuMicText), nameof(CanStart), nameof(IsRecordingJapanese), nameof(IsRecordingRussian))] public partial bool IsRecording { get; set; }
+    SpeechLanguage recordLanguage;
+    public bool IsRecordingJapanese => IsRecording && recordLanguage == SpeechLanguage.Japanese;
+    public bool IsRecordingRussian => IsRecording && recordLanguage == SpeechLanguage.Russian;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend), nameof(CanRecord), nameof(CanStart))] public partial bool IsRecognizing { get; set; }
     [ObservableProperty] public partial bool ShowSettings { get; set; }
     [ObservableProperty] public partial bool ShowTextbook { get; set; }
@@ -62,12 +80,16 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     public bool CanContinue(Turn t) => IsLast(t) && IsIntro;
     public bool CanGiveUp(Turn t) => IsLast(t) && Step is { } s && !CourseRunner.IsIntro(s);
     public bool CanTalk => !IsHistory && current?.Status == SessionStatus.Active;
-    public bool CanRecord => CanTalk && !IsIntro && !IsBusy && !IsRecognizing && !HasPending;
+    public bool CanRecord => CanTalk && (!IsIntro || CourseRunner.IsRepeat(Step)) && !IsBusy && !IsRecognizing && !HasPending;
     public bool CanSend => CanRecord && !IsRecording && !string.IsNullOrWhiteSpace(Input);
     public bool CanStart => !IsBusy && !IsRecording && !IsRecognizing;
-    /// <summary>Ctrl+D на Windows, ⌘D на Mac. Не F2: её неудобно нажимать. Не ⌘R: на Mac это «обновить». Не Ctrl+Пробел: смена раскладки и IME.</summary>
-    public static string Hotkey => OperatingSystem.IsMacOS() ? "⌘D" : "Ctrl+D";
-    public string MicText => (IsRecording ? "Готово" : "Говорить") + $" ({Hotkey})";
+    /// <summary>Запись идёт, пока зажата кнопка «Говорить» или колёсико мыши. На Mac без колёсика есть ⌘D.</summary>
+    public static string Hotkey => OperatingSystem.IsMacOS() ? "⌘D" : "колёсико";
+    public string MicText => IsRecordingJapanese ? "Отпустите — готово" : $"日本語 · {Hotkey}";
+    public static string MicHint => OperatingSystem.IsMacOS()
+        ? "Короткое нажатие или ⌘D — включить/выключить запись"
+        : "Короткое нажатие кнопки — включить/выключить запись";
+    public string RuMicText => IsRecordingRussian ? "Отпустите — готово" : "По-русски";
     public bool ShowRu { get => settings.ShowRu; set { settings.ShowRu = value; OnPropertyChanged(); foreach (var t in Turns) t.Refresh(); } }
     public bool ShowRomaji { get => settings.ShowRomaji; set { settings.ShowRomaji = value; OnPropertyChanged(); foreach (var t in Turns) t.Refresh(); } }
     public bool ShowKeyboard { get => settings.ShowKeyboard; set { settings.ShowKeyboard = value; OnPropertyChanged(); } }
@@ -105,6 +127,7 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
             void Apply()
             {
                 var e = Engines.FirstOrDefault(x => x.Name == name); if (e is null) Engines.Add(e = new(name)); e.State = state;
+                foreach (var n in new[] { nameof(EnginesReady), nameof(EnginesFailed), nameof(EnginesStarting), nameof(EnginesText), nameof(EnginesDetails) }) OnPropertyChanged(n);
                 // Голоса нужны раньше, чем запустится модель: она грузится дольше.
                 if (name == "Озвучка" && state == EngineState.Ready) voices = LoadVoicesAsync();
             }
@@ -132,8 +155,24 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
         Changed();
     }
 
+    /// <summary>Где ученик в занятии по курсу: «Тема 1 из 4 · を: что делаете». В остальных занятиях — цель сцены.</summary>
+    public string? Subtitle
+    {
+        get
+        {
+            if (current is not { Plan: not null } s || IsHistory) return Goal;
+            var all = CourseRunner.Steps(s); int at = Math.Min(int.Parse(s.LineId), all.Length - 1);
+            var topics = all.Select((x, i) => (x, i)).Where(p => CourseRunner.IsRepeat(p.x)).ToList();
+            if (topics.Count == 0) return $"Шаг {at + 1} из {all.Length}";
+            int k = topics.Count(p => p.i <= at); if (k == 0) return $"{topics.Count} {(topics.Count is >= 2 and <= 4 ? "темы" : topics.Count == 1 ? "тема" : "тем")} · {Goal}";
+            return $"Тема {k} из {topics.Count} · {Course.Point(topics[k - 1].x[2..]).Title}";
+        }
+    }
+    partial void OnGoalChanged(string? value) => OnPropertyChanged(nameof(Subtitle));
+
     void Changed()
     {
+        OnPropertyChanged(nameof(Subtitle));
         OnPropertyChanged(nameof(CanTalk)); OnPropertyChanged(nameof(CanRecord)); OnPropertyChanged(nameof(CanSend));
         foreach (var t in Turns.TakeLast(4)) t.Refresh();
     }
@@ -195,6 +234,7 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     {
         var mine = await customScenes.ListAsync(); CustomScenes.Set(mine);
         SceneList.Clear(); foreach (var s in Scenes.All.Concat(mine.Select(m => m.ToScene()))) SceneList.Add(s);
+        foreach (var n in new[] { nameof(VisibleScenes), nameof(HasMoreScenes), nameof(MoreScenesText) }) OnPropertyChanged(n);
     }
 
     [RelayCommand] void NewScene() { CloseScreens(); editing = null; SceneTitle = ScenePartner = SceneGoal = ""; OnPropertyChanged(nameof(SceneFormTitle)); OnPropertyChanged(nameof(SaveSceneText)); ShowSceneForm = true; }
@@ -222,11 +262,18 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
     [RelayCommand] void ToggleHint(TurnViewModel t) => t.ShowHint = !t.ShowHint;
     void ClearInput() { Input = ""; rawAsr = null; Heard = null; }
 
+    /// <summary>Нажатие: запись идёт, пока кнопку держат. Короткий щелчок оставляет запись включённой до следующего щелчка.</summary>
+    public void PressMic(SpeechLanguage language) { micStarted = !IsRecording; if (micStarted) micPressed = DateTime.UtcNow; ToggleRecordingCommand.Execute(language); }
+    public void ReleaseMic() { if (micStarted && IsRecording && DateTime.UtcNow - micPressed >= HoldThreshold) ToggleRecordingCommand.Execute(null); micStarted = false; }
+    public static readonly TimeSpan HoldThreshold = TimeSpan.FromMilliseconds(350);
+    bool micStarted; DateTime micPressed;
+
     [RelayCommand(AllowConcurrentExecutions = true)]
-    async Task ToggleRecordingAsync()
+    async Task ToggleRecordingAsync(SpeechLanguage? language)
     {
         if (IsRecording) { recording?.Cancel(); return; }
         if (!CanRecord) return;
+        recordLanguage = language ?? SpeechLanguage.Japanese;
         StopAudio(); Message = null;
         try
         {
@@ -237,12 +284,14 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
                 try { await Task.Delay(MaxRecording, recording.Token); } catch (OperationCanceledException) { }
             }
             recording = null; IsRecognizing = true; IsRecording = false;
-            var heard = await voice.RecognizeAsync(await recorder.StopAsync(), default);
+            var heard = await voice.RecognizeAsync(await recorder.StopAsync(), recordLanguage, default);
             // Дописываем к тому, что уже сказано или напечатано.
             var before = Input.TrimEnd(); if (before.Length == 0) rawAsr = null;
-            if (KanaMode != KanaMode.Off && before.EndsWith('n')) before = before[..^1] + "ん";
+            if (KanaMode != KanaMode.Off && before.EndsWith('n') && recordLanguage == SpeechLanguage.Japanese) before = before[..^1] + "ん";
+            // Русское слово отделяем пробелом, как раньше при распознавании вперемешку.
+            if (before.Length > 0 && (recordLanguage == SpeechLanguage.Russian || DialogueService.HasRussian(before))) before += " ";
             before += heard.Kana; if (before.Length > MaxInput) { before = before[..MaxInput]; Message = $"Фраза длиннее {MaxInput} знаков, конец отброшен."; }
-            Input = before; rawAsr += heard.Raw; Heard = null; Heard = $"Услышано: {heard.Raw} Проверьте текст и отправьте или нажмите {Hotkey} и договорите.";
+            Input = before; rawAsr += heard.Raw; Heard = null; Heard = $"Услышано: {heard.Raw} Проверьте текст и отправьте или зажмите «Говорить» и договорите.";
         }
         catch (SpeechException e) { log.LogWarning(e, "Голосовой ввод"); Message = e.Message; }
         finally { IsRecording = false; IsRecognizing = false; }
@@ -340,7 +389,10 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
             + (good.Count > 0 ? $"\nПолучилось: {List(good)}." : "") + (repeat.Count > 0 ? $"\nПовторить: {List(repeat)}." : "") + "\nВыберите следующую сцену слева.";
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)] Task PlayAsync(TurnViewModel t) => SpeakAsync(t.Turn.Ja, 1);
+    /// <summary>«Слушать» у звучащей реплики становится «Стоп».</summary>
+    [RelayCommand(AllowConcurrentExecutions = true)] Task PlayAsync(TurnViewModel t) { if (PlayingText == t.Turn.Ja) { StopAudio(); return Task.CompletedTask; } return SpeakAsync(t.Turn.Ja, 1); }
+    [ObservableProperty] public partial string? PlayingText { get; set; }
+    partial void OnPlayingTextChanged(string? value) { foreach (var t in Turns) t.PlayingChanged(); }
     [RelayCommand(AllowConcurrentExecutions = true)] Task PlaySlowAsync(TurnViewModel t) => SpeakAsync(t.Turn.Ja, 0.75);
     [RelayCommand(AllowConcurrentExecutions = true)] Task PlayHintAsync(TurnViewModel t) => SpeakAsync(t.Turn.HintKana!, 1);
     [RelayCommand(AllowConcurrentExecutions = true)] Task PlayRecommendedAsync(TurnViewModel t) => SpeakAsync(t.Turn.Recommended!, 1);
@@ -371,10 +423,11 @@ public partial class MainViewModel(DialogueService dialogue, IDialogueStore stor
             var key = (Text: text, Voice: voice ?? VoiceId, Speed: Math.Max(0.5, settings.Speed * factor));
             if (!sounds.TryGetValue(key, out var clip)) { clip = await tts.SynthesizeAsync(text, key.Voice, key.Item3, cts.Token); if (sounds.Count > 100) sounds.Clear(); sounds[key] = clip; }
             if (sinceSend is not null) log.LogInformation("От отправки до озвучки {Milliseconds} мс", sinceSend.ElapsedMilliseconds);
+            PlayingText = text;
             await player.PlayAsync(clip, cts.Token);
         }
         catch (OperationCanceledException) { }
         catch (SpeechException e) { log.LogWarning(e, "Озвучка"); if (onError is null) Message = e.Message; else onError(e.Message); }
-        finally { if (playing == cts) playing = null; }
+        finally { if (playing == cts) { playing = null; PlayingText = null; } }
     }
 }

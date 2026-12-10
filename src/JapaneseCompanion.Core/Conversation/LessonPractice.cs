@@ -21,7 +21,9 @@ public static class LessonPractice
     /// <summary>В каждом занятии свой порядок, без повторов, пока фрагментов хватает. Непроверенный спорный текст и задания с картинками не берём.</summary>
     public static Fragment? Pick(IEnumerable<Fragment> all, long session, int number)
     {
-        var list = all.Where(f => f.Section is TextbookParser.Patterns or TextbookParser.Examples && f.Status != FragmentStatus.Review).OrderBy(f => f.Id).ToArray();
+        // 文型 и 例文 хранятся одним фрагментом на раздел, а вопрос задаётся по одному предложению.
+        var list = all.Where(f => f.Section is TextbookParser.Patterns or TextbookParser.Examples && f.Status != FragmentStatus.Review).OrderBy(f => f.Id)
+            .SelectMany(f => TextbookParser.Sentences(f.Text).Select(t => new Fragment { Id = f.Id, TextbookId = f.TextbookId, Lesson = f.Lesson, Section = f.Section, PdfPage = f.PdfPage, PrintedPage = f.PrintedPage, Original = f.Original, Text = t, X = f.X, Y = f.Y, W = f.W, H = f.H, Confidence = f.Confidence, Status = f.Status })).ToArray();
         new Random((int)session).Shuffle(list);
         return list.Length == 0 ? null : list[(number - 1) % list.Length];
     }

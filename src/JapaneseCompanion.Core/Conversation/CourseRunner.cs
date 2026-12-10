@@ -53,6 +53,8 @@ public partial class CourseRunner(IMemoryStore memory, IReviewStore reviews, IKa
     public static string? Step(Session s) => s.Plan is not null && Steps(s) is var all && int.Parse(s.LineId) is var i && i < all.Length ? all[i] : null;
     /// <summary>Объяснение: отвечать не нужно, только нажать «Дальше».</summary>
     public static bool IsIntro(string? step) => step?[0] is 'o' or 'n' or 'i';
+    /// <summary>Карточка темы с примером: его можно повторить вслух, программа сверит. «Дальше» тоже работает.</summary>
+    public static bool IsRepeat(string? step) => step?[0] is 'n' or 'i';
 
     /// <summary>Что показать на этом шаге. После последнего шага — прощание.</summary>
     public async Task<Turn> ShowAsync(Session s, int index)
@@ -111,6 +113,12 @@ public partial class CourseRunner(IMemoryStore memory, IReviewStore reviews, IKa
     public async Task<Assessment> CheckAsync(Session s, string step, Turn learner, Func<AiRequest, Task<Assessment>> ask, Func<Assessment, Assessment> guard)
     {
         Assessment good = new("correct", "", ""); var said = Course.Normal(kana.Read(learner.Kana)); bool gaveUp = said == GiveUp;
+        if (IsRepeat(step))
+        {
+            // Повтор примера сверяем без AI: нужно сказать ту же фразу.
+            var example = Course.Point(step[2..]).Example;
+            return said == Course.Normal(example.Kana) ? good : new("minor_error", example.Kana, "Повторите пример ещё раз или нажмите «Дальше».");
+        }
         if (step[0] == 'w')
         {
             var card = await reviews.FindAsync(step[2..]); var word = card?.Word ?? step[2..];

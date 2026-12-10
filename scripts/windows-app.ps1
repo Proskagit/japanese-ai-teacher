@@ -1,6 +1,6 @@
-﻿# Собирает установщик dist\JapaneseAITeacher-Setup-win-x64.exe. Запускать на Windows из корня проекта: scripts\windows-app.ps1 0.1.3
+﻿# Собирает установщик dist\JapaneseAITeacher-Setup-win-x64.exe. Запускать на Windows из корня проекта: scripts\windows-app.ps1 0.1.4
 # Нужен Inno Setup 6: winget install JRSoftware.InnoSetup
-param([string]$Version = '0.1.3')
+param([string]$Version = '0.1.4')
 $ErrorActionPreference = 'Stop'
 if (Test-Path dist) { Remove-Item -Recurse -Force dist }
 dotnet publish src/JapaneseCompanion.Desktop -c Release -r win-x64 --self-contained -p:DebugType=none -p:Version=$Version -o dist/app

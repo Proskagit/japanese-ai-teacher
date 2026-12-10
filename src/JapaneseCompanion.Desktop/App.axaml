@@ -2,16 +2,49 @@
   <Application.Resources>
     <ResourceDictionary>
       <FontFamily x:Key="JapaneseFont">Yu Gothic UI, Meiryo, Hiragino Sans, Segoe UI</FontFamily>
+      <!-- Иконки нарисованы линиями на сетке 24×24, чтобы не тянуть шрифт иконок. -->
+      <StreamGeometry x:Key="IconSun">M12,8 A4,4 0 1 1 11.99,8 Z M12,2 L12,4.5 M12,19.5 L12,22 M2,12 L4.5,12 M19.5,12 L22,12 M4.9,4.9 L6.7,6.7 M17.3,17.3 L19.1,19.1 M4.9,19.1 L6.7,17.3 M17.3,6.7 L19.1,4.9</StreamGeometry>
+      <StreamGeometry x:Key="IconTarget">M12,3 A9,9 0 1 1 11.99,3 Z M12,8 A4,4 0 1 1 11.99,8 Z</StreamGeometry>
+      <StreamGeometry x:Key="IconBook">M3.5,5 L3.5,19 L10,19 C11,19 12,19.6 12,20.5 L12,6.5 C12,5.5 11,4.5 10,4.5 L4,4.5 Z M20.5,5 L20.5,19 L14,19 C13,19 12,19.6 12,20.5 L12,6.5 C12,5.5 13,4.5 14,4.5 L20,4.5 Z</StreamGeometry>
+      <StreamGeometry x:Key="IconChat">M4,5 L20,5 L20,16 L10,16 L6,20 L6,16 L4,16 Z</StreamGeometry>
+      <StreamGeometry x:Key="IconPlus">M12,5 L12,19 M5,12 L19,12</StreamGeometry>
+      <StreamGeometry x:Key="IconChevron">M6,9 L12,15 L18,9</StreamGeometry>
+      <StreamGeometry x:Key="IconChart">M4,20 L20,20 M7,17 L7,11 M12,17 L12,5 M17,17 L17,8</StreamGeometry>
+      <StreamGeometry x:Key="IconGear">M12,9 A3,3 0 1 1 11.99,9 Z M12,4.5 A7.5,7.5 0 1 1 11.99,4.5 Z M12,1.5 L12,4.5 M12,19.5 L12,22.5 M1.5,12 L4.5,12 M19.5,12 L22.5,12 M4.6,4.6 L6.7,6.7 M17.3,17.3 L19.4,19.4 M4.6,19.4 L6.7,17.3 M17.3,6.7 L19.4,4.6</StreamGeometry>
+      <StreamGeometry x:Key="IconMic">M12,3 C10.3,3 9,4.3 9,6 L9,11 C9,12.7 10.3,14 12,14 C13.7,14 15,12.7 15,11 L15,6 C15,4.3 13.7,3 12,3 Z M5.5,11 C5.5,14.6 8.4,17.5 12,17.5 C15.6,17.5 18.5,14.6 18.5,11 M12,17.5 L12,21</StreamGeometry>
+      <StreamGeometry x:Key="IconHistory">M12,4 A8,8 0 1 1 11.99,4 Z M12,8 L12,12 L15,14</StreamGeometry>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="PageBrush" Color="#FAFAF9" /><SolidColorBrush x:Key="SideBrush" Color="#EFF0EE" /><SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="LearnerBrush" Color="#E2EBF6" /><SolidColorBrush x:Key="LineBrush" Color="#D6D8D4" /><SolidColorBrush x:Key="MutedBrush" Color="#5C605B" />
+          <SolidColorBrush x:Key="PageBrush" Color="#F7F5FB" /><SolidColorBrush x:Key="SideBrush" Color="#EAE7F2" /><SolidColorBrush x:Key="CardBrush" Color="#FFFEFF" />
+          <SolidColorBrush x:Key="LearnerBrush" Color="#E8E4F7" /><SolidColorBrush x:Key="LineBrush" Color="#D8D2E5" /><SolidColorBrush x:Key="MutedBrush" Color="#655F72" />
           <SolidColorBrush x:Key="GoodBrush" Color="#2B6E44" /><SolidColorBrush x:Key="FixBrush" Color="#97430D" /><SolidColorBrush x:Key="WrongBrush" Color="#C0261C" /><SolidColorBrush x:Key="NoticeBrush" Color="#FFF1D6" />
+          <SolidColorBrush x:Key="NavHoverBrush" Color="#E3DDF1" /><SolidColorBrush x:Key="NavSelectedBrush" Color="#DCD4F1" /><SolidColorBrush x:Key="ChipBrush" Color="#E9E5F5" />
+          <SolidColorBrush x:Key="JaBrush" Color="#FBEAF0" /><SolidColorBrush x:Key="JaTextBrush" Color="#72243E" /><SolidColorBrush x:Key="JaLineBrush" Color="#ED93B1" /><SolidColorBrush x:Key="JaOnBrush" Color="#D4537E" />
+          <SolidColorBrush x:Key="RuBrush" Color="#E1F5EE" /><SolidColorBrush x:Key="RuTextBrush" Color="#085041" /><SolidColorBrush x:Key="RuLineBrush" Color="#5DCAA5" /><SolidColorBrush x:Key="RuOnBrush" Color="#1D9E75" />
+          <SolidColorBrush x:Key="PrimaryActionBrush" Color="#5B46C8" /><SolidColorBrush x:Key="PrimaryActionHoverBrush" Color="#4D39B4" />
+          <SolidColorBrush x:Key="PrimaryActionTextBrush" Color="#FFFFFF" /><SolidColorBrush x:Key="SecondaryActionBrush" Color="#E8E3FA" />
+          <SolidColorBrush x:Key="SecondaryActionTextBrush" Color="#49369F" /><SolidColorBrush x:Key="SecondaryActionLineBrush" Color="#CBC2EF" />
+          <SolidColorBrush x:Key="TertiaryActionBrush" Color="#F0ECF8" /><SolidColorBrush x:Key="TertiaryActionTextBrush" Color="#594879" />
+          <SolidColorBrush x:Key="SceneBrush" Color="#F3F1F8" /><SolidColorBrush x:Key="SceneLineBrush" Color="#DCD6E8" />
+          <SolidColorBrush x:Key="ActionNavBrush" Color="#E8E3F8" /><SolidColorBrush x:Key="ActionNavTextBrush" Color="#51409B" />
+          <SolidColorBrush x:Key="ActionReviewBrush" Color="#FCE9E3" /><SolidColorBrush x:Key="ActionReviewTextBrush" Color="#8C402E" />
+          <SolidColorBrush x:Key="ToolBrush" Color="#E7E5EB" /><SolidColorBrush x:Key="ToolLineBrush" Color="#D3D0DA" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="PageBrush" Color="#1B1C1F" /><SolidColorBrush x:Key="SideBrush" Color="#232529" /><SolidColorBrush x:Key="CardBrush" Color="#2B2D32" />
-          <SolidColorBrush x:Key="LearnerBrush" Color="#2B3A50" /><SolidColorBrush x:Key="LineBrush" Color="#3D4047" /><SolidColorBrush x:Key="MutedBrush" Color="#B3B6B2" />
+          <SolidColorBrush x:Key="PageBrush" Color="#1B1A21" /><SolidColorBrush x:Key="SideBrush" Color="#24222D" /><SolidColorBrush x:Key="CardBrush" Color="#2B2933" />
+          <SolidColorBrush x:Key="LearnerBrush" Color="#332F45" /><SolidColorBrush x:Key="LineBrush" Color="#42404B" /><SolidColorBrush x:Key="MutedBrush" Color="#B8B3C4" />
           <SolidColorBrush x:Key="GoodBrush" Color="#82CF9C" /><SolidColorBrush x:Key="FixBrush" Color="#F2B27C" /><SolidColorBrush x:Key="WrongBrush" Color="#FF8A80" /><SolidColorBrush x:Key="NoticeBrush" Color="#40382A" />
+          <SolidColorBrush x:Key="NavHoverBrush" Color="#302D3A" /><SolidColorBrush x:Key="NavSelectedBrush" Color="#393447" /><SolidColorBrush x:Key="ChipBrush" Color="#342F41" />
+          <SolidColorBrush x:Key="JaBrush" Color="#4B1528" /><SolidColorBrush x:Key="JaTextBrush" Color="#FBEAF0" /><SolidColorBrush x:Key="JaLineBrush" Color="#993556" /><SolidColorBrush x:Key="JaOnBrush" Color="#D4537E" />
+          <SolidColorBrush x:Key="RuBrush" Color="#04342C" /><SolidColorBrush x:Key="RuTextBrush" Color="#E1F5EE" /><SolidColorBrush x:Key="RuLineBrush" Color="#0F6E56" /><SolidColorBrush x:Key="RuOnBrush" Color="#1D9E75" />
+          <SolidColorBrush x:Key="PrimaryActionBrush" Color="#7564D8" /><SolidColorBrush x:Key="PrimaryActionHoverBrush" Color="#8879E8" />
+          <SolidColorBrush x:Key="PrimaryActionTextBrush" Color="#FFFFFF" /><SolidColorBrush x:Key="SecondaryActionBrush" Color="#38334F" />
+          <SolidColorBrush x:Key="SecondaryActionTextBrush" Color="#E1DCFF" /><SolidColorBrush x:Key="SecondaryActionLineBrush" Color="#5B527B" />
+          <SolidColorBrush x:Key="TertiaryActionBrush" Color="#34313E" /><SolidColorBrush x:Key="TertiaryActionTextBrush" Color="#DDD4F4" />
+          <SolidColorBrush x:Key="SceneBrush" Color="#2C2A34" /><SolidColorBrush x:Key="SceneLineBrush" Color="#45414F" />
+          <SolidColorBrush x:Key="ActionNavBrush" Color="#38334F" /><SolidColorBrush x:Key="ActionNavTextBrush" Color="#E1DCFF" />
+          <SolidColorBrush x:Key="ActionReviewBrush" Color="#432C32" /><SolidColorBrush x:Key="ActionReviewTextBrush" Color="#FFC2B3" />
+          <SolidColorBrush x:Key="ToolBrush" Color="#303039" /><SolidColorBrush x:Key="ToolLineBrush" Color="#45434F" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -22,6 +55,41 @@
     <Style Selector="SelectableTextBlock.ja"><Setter Property="SelectionForegroundBrush" Value="White" /><Setter Property="FontFamily" Value="{DynamicResource JapaneseFont}" /><Setter Property="FontSize" Value="21" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
     <Style Selector="Button.small"><Setter Property="Padding" Value="9,4" /><Setter Property="FontSize" Value="13" /></Style>
     <Style Selector="Button.recording /template/ ContentPresenter"><Setter Property="Background" Value="#B3261E" /><Setter Property="Foreground" Value="White" /></Style>
+    <!-- Иконка-линия: цвет берёт у кнопки или текста вокруг. -->
+    <Style Selector="Path.icon"><Setter Property="Width" Value="16" /><Setter Property="Height" Value="16" /><Setter Property="Stretch" Value="Uniform" /><Setter Property="StrokeThickness" Value="1.7" /><Setter Property="StrokeLineCap" Value="Round" /><Setter Property="StrokeJoin" Value="Round" /><Setter Property="Stroke" Value="{Binding $parent[ContentPresenter].Foreground}" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+    <!-- Пункт меню слева: без рамки, подсветка при наведении. -->
+    <Style Selector="Button.nav"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Left" /><Setter Property="Padding" Value="10,6" /><Setter Property="CornerRadius" Value="6" /><Setter Property="FontSize" Value="14" /></Style>
+    <Style Selector="Button.nav:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource NavHoverBrush}" /></Style>
+    <Style Selector="Button.nav.selected /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource NavSelectedBrush}" /></Style>
+    <Style Selector="Button.nav:disabled /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
+    <Style Selector="Button.nav.action-primary /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" /></Style>
+    <Style Selector="Button.nav.action-primary:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" /></Style>
+    <Style Selector="Button.nav.action-secondary /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource SecondaryActionBrush}" /><Setter Property="Foreground" Value="{DynamicResource SecondaryActionTextBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource SecondaryActionLineBrush}" /><Setter Property="BorderThickness" Value="1" /></Style>
+    <Style Selector="Button.nav.action-tertiary /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource TertiaryActionBrush}" /><Setter Property="Foreground" Value="{DynamicResource TertiaryActionTextBrush}" /></Style>
+    <Style Selector="Button.nav.action-tertiary.selected /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource NavSelectedBrush}" /></Style>
+    <Style Selector="Button.nav.utility"><Setter Property="Background" Value="{DynamicResource ToolBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource ToolLineBrush}" /><Setter Property="BorderThickness" Value="1" /></Style>
+    <Style Selector="Button.nav.utility.selected /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource NavSelectedBrush}" /></Style>
+    <Style Selector="Button.nav.scene"><Setter Property="Background" Value="{DynamicResource SceneBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource SceneLineBrush}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="8" /><Setter Property="Padding" Value="4,5" /><Setter Property="Margin" Value="2" /><Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="FontSize" Value="13" /></Style>
+    <Style Selector="Button.nav.scene:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource NavSelectedBrush}" /></Style>
+    <Style Selector="Button.action-nav /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource ActionNavBrush}" /><Setter Property="Foreground" Value="{DynamicResource ActionNavTextBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource SecondaryActionLineBrush}" /></Style>
+    <Style Selector="Button.action-review /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource ActionReviewBrush}" /><Setter Property="Foreground" Value="{DynamicResource ActionReviewTextBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource ActionReviewBrush}" /></Style>
+    <Style Selector="Button.action-primary /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionBrush}" /></Style>
+    <Style Selector="Button.action-primary:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionHoverBrush}" /></Style>
+    <Style Selector="Button.accent /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionBrush}" /></Style>
+    <Style Selector="Button.accent:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource PrimaryActionHoverBrush}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryActionTextBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource PrimaryActionHoverBrush}" /></Style>
+    <Style Selector="TextBlock.section"><Setter Property="FontSize" Value="12" /><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /><Setter Property="Margin" Value="10,14,0,4" /></Style>
+    <!-- Переключатель-плашка в шапке. -->
+    <Style Selector="ToggleButton.chip"><Setter Property="CornerRadius" Value="13" /><Setter Property="Padding" Value="12,3" /><Setter Property="FontSize" Value="13" /><Setter Property="MinHeight" Value="26" /><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /><Setter Property="BorderThickness" Value="1" /></Style>
+    <Style Selector="ToggleButton.chip:checked /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource ChipBrush}" /><Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource ChipBrush}" /></Style>
+    <!-- Кнопки записи: японский розовый, русский бирюзовый. Во время записи — сплошной цвет языка. -->
+    <Style Selector="Button.mic"><Setter Property="Height" Value="30" /><Setter Property="Padding" Value="10,0" /><Setter Property="FontSize" Value="13" /><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="BorderThickness" Value="1" /></Style>
+    <Style Selector="Button.mic.ja"><Setter Property="Background" Value="{DynamicResource JaBrush}" /><Setter Property="Foreground" Value="{DynamicResource JaTextBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource JaLineBrush}" /></Style>
+    <Style Selector="Button.mic.ru"><Setter Property="Background" Value="{DynamicResource RuBrush}" /><Setter Property="Foreground" Value="{DynamicResource RuTextBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource RuLineBrush}" /></Style>
+    <Style Selector="Button.mic.ja:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource JaBrush}" /><Setter Property="Foreground" Value="{DynamicResource JaTextBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource JaOnBrush}" /></Style>
+    <Style Selector="Button.mic.ru:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource RuBrush}" /><Setter Property="Foreground" Value="{DynamicResource RuTextBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource RuOnBrush}" /></Style>
+    <Style Selector="Button.mic.ja.recording /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource JaOnBrush}" /><Setter Property="Foreground" Value="White" /></Style>
+    <Style Selector="Button.mic.ru.recording /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource RuOnBrush}" /><Setter Property="Foreground" Value="White" /></Style>
+    <Style Selector="Button.mic:disabled /template/ ContentPresenter"><Setter Property="Opacity" Value="0.45" /></Style>
     <Style Selector="Button.key">
       <Setter Property="Width" Value="38" /><Setter Property="Height" Value="32" /><Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="1" /><Setter Property="FontSize" Value="16" /><Setter Property="FontFamily" Value="{DynamicResource JapaneseFont}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="Focusable" Value="False" />

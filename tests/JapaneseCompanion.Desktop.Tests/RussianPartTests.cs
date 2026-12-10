@@ -6,7 +6,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// Фраза пополам на настоящих моделях. Японскую часть говорит VOICEVOX, русскую — записи Piper (ru_RU-irina-medium) из .local/test/ru-words: они нужны только тестам.
+/// Русская речь на настоящих моделях: записи Piper (ru_RU-irina-medium) из .local/test/ru-words, они нужны только тестам.
 /// Запуск: JC_REAL=1 dotnet test --filter Category=Real
 /// </summary>
 [Trait("Category", "Real")]
@@ -14,56 +14,24 @@ public class RussianPartTests(ITestOutputHelper output)
 {
     public static bool Enabled => RealEngineTests.Enabled;
 
-    static readonly (string Before, string Ru, string After)[] Mixed =
-    [
-        ("すみません、", "аптека", "はどこですか。"), ("わたしは", "зубную щётку", "がほしいです。"), ("これは", "полотенце", "ですか。"), ("すみません、", "зарядку", "はありますか。"),
-        ("この", "кошелёк", "はいくらですか。"), ("", "носки", "はどこですか。"), ("きのう", "озеро", "をみました。"), ("", "вилку", "をおねがいします。"), ("", "лекарство от кашля", "をください。"),
-        ("すみません、", "обменник", "はどこですか。"), ("", "расческа", "がほしいです。"), ("あの", "здание", "はなんですか。"), ("わたしは", "вегетарианец", "です。"), ("", "молоко", "をのみます。"),
-        ("すみません、", "кондиционер", "がつきません。"), ("きょうは", "очень жарко", "ですね。"), ("", "мыло", "をかいたいです。"), ("この", "рубашка", "はいくらですか。"), ("", "зонтик", "をかしてください。"),
-        ("この", "блюдо", "はからいですか。"), ("", "поезд", "はなんじですか。"), ("すみません、", "больница", "はどこですか。"), ("", "сувенир", "をかいたいです。"), ("すみません、", "пляж", "はちかいですか。"),
-    ];
-    static readonly string[] Japanese =
-    [
-        "コーヒーをください。", "きのう ともだちと えいがを みました。", "すみません、トイレはどこですか。", "パスポートはありますか。", "エレベーターはあちらです。", "カードでおねがいします。",
-        "あしたは しんかんせんで おおさかへ いきます。", "わたしは イワンです。ロシアから きました。", "アイスクリームを ふたつ ください。", "この ラーメンは とても おいしいです。", "チェックアウトは じゅういちじです。",
-        "タクシーを よびましょうか。", "はい、だいじょうぶです。", "いいえ、けっこうです。", "モスクワに すんで います。", "エアコンが つきません。", "スーツケースが おもいです。", "ワイファイの パスワードは なんですか。",
-        "ジュースを ください。", "わたしは サッカーが すきです。", "コンビニは どこですか。", "カメラを わすれました。", "すみません、もう いちど おねがいします。", "いっしょに カラオケに いきませんか。",
-    ];
-    static readonly string[] Russian = ["где здесь вокзал", "я не понимаю", "как сказать что я потерял паспорт", "давай поговорим о погоде"];
+    static readonly string[] Russian = ["где здесь вокзал", "я не понимаю", "как сказать что я потерял паспорт", "давай поговорим о погоде", "аптека", "зубную щётку"];
 
+    /// <summary>Кнопка «По-русски»: русская модель отдельно от японской.</summary>
     [Fact(Skip = "Нужны движки: JC_REAL=1", SkipUnless = nameof(Enabled))]
-    public async Task Russian_parts_are_heard_and_japanese_is_not_mistaken()
+    public async Task Russian_button_hears_russian()
     {
         var dir = Directory.CreateTempSubdirectory("jc-real").FullName;
         using (var services = App.Services(AppPaths.Find() with { Data = dir }))
         {
             await services.GetRequiredService<IEngines>().StartAsync((_, _) => { }, default);
-            var tts = services.GetRequiredService<ITextToSpeech>(); var voice = services.GetRequiredService<VoiceInput>();
-            int[] speakers = [2, 3, 8, 11, 13, 14, 16]; int found = 0, wrongJa = 0, n = 0; var watch = new Stopwatch();
-            async Task<Transcript> Hear(AudioClip c) { watch.Start(); try { return await voice.RecognizeAsync(c, default); } finally { watch.Stop(); n++; } }
-            for (int i = 0; i < Mixed.Length; i++)
-            {
-                var (before, ru, after) = Mixed[i]; int spk = speakers[i % speakers.Length]; var pause = new short[(int)(16000 * new[] { 0, 0.15, 0.3 }[i % 3])];
-                var parts = new List<short[]>();
-                if (before.Length > 0) parts.AddRange([Samples(await tts.SynthesizeAsync(before, spk, 1, default)), pause]);
-                parts.AddRange([Speak(ru), pause, Samples(await tts.SynthesizeAsync(after, spk, 1, default))]);
-                var heard = await Hear(Clip(parts)); bool ok = DialogueService.HasRussian(heard.Kana); if (ok) found++;
-                output.WriteLine($"{(ok ? "  " : "!!")} {before}[{ru}]{after} => {heard.Kana}");
-            }
-            for (int i = 0; i < Japanese.Length; i++)
-            {
-                var heard = await Hear(Clip([Samples(await tts.SynthesizeAsync(Japanese[i], speakers[i % speakers.Length], 1, default))]));
-                bool bad = DialogueService.HasRussian(heard.Kana); if (bad) wrongJa++;
-                output.WriteLine($"{(bad ? "!!" : "  ")} {Japanese[i]} => {heard.Kana}");
-            }
-            int whole = 0;
+            var voice = services.GetRequiredService<VoiceInput>(); int whole = 0; var watch = Stopwatch.StartNew();
             foreach (var text in Russian)
             {
-                var heard = await Hear(Clip([Speak(text)])); bool ok = !heard.Kana.Any(JapaneseCompanion.Core.Japanese.KanaText.IsKana); if (ok) whole++;
+                var heard = await voice.RecognizeAsync(Clip([Speak(text)]), SpeechLanguage.Russian, default); bool ok = DialogueService.HasRussian(heard.Kana) && !heard.Kana.Any(JapaneseCompanion.Core.Japanese.KanaText.IsKana); if (ok) whole++;
                 output.WriteLine($"{(ok ? "  " : "!!")} {text} => {heard.Kana}");
             }
-            output.WriteLine($"Русские вставки найдены в {found} из {Mixed.Length}, ложных в японских {wrongJa} из {Japanese.Length}, русских фраз целиком {whole} из {Russian.Length}, в среднем {watch.ElapsedMilliseconds / n} мс на фразу");
-            Assert.Equal(0, wrongJa); Assert.True(found >= Mixed.Length * 3 / 4, $"Найдено {found}"); Assert.True(whole >= Russian.Length - 1, $"Целиком {whole}");
+            output.WriteLine($"Русских фраз {whole} из {Russian.Length}, в среднем {watch.ElapsedMilliseconds / Russian.Length} мс на фразу");
+            Assert.True(whole >= Russian.Length - 1, $"Распознано {whole}");
         }
         SqliteConnection.ClearAllPools(); Directory.Delete(dir, true);
     }

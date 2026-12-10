@@ -75,6 +75,16 @@ public class CourseTests : IDisposable
         await Say(s, CourseRunner.GiveUp); Assert.Equal(PointStatus.Repeat, State("6.2", await course.StatesAsync())); Assert.Equal(3, ai.Requests.Count);
         await d.RedoAsync(s, s.Turns[^2]); Assert.Equal("x:6.2.1", CourseRunner.Step(s)); await Say(s, "きのうなにをしましたか"); Assert.Equal(PointStatus.Partial, State("6.2", await course.StatesAsync()));
     }
+    [Fact]
+    public async Task Example_on_topic_card_can_be_repeated_aloud()
+    {
+        var s = await d.StartAsync("lesson-6", "fake"); await d.ContinueAsync(s); Assert.True(CourseRunner.IsRepeat(CourseRunner.Step(s)));
+        var example = Course.Point("6.1").Example.Kana;
+        await Say(s, "みずをたべます"); Assert.Equal(("minor_error", example), (s.Turns[^2].Verdict, s.Turns[^2].Recommended)); Assert.StartsWith("Задание 1 из 3", s.Turns[^1].Task);
+        await d.RedoAsync(s, s.Turns[^2]); Assert.True(CourseRunner.IsRepeat(CourseRunner.Step(s))); await Say(s, example); Assert.Equal("correct", s.Turns[^2].Verdict);
+        Assert.Empty(ai.Requests); Assert.Equal(PointStatus.New, State("6.1", await course.StatesAsync()));
+    }
+
     static PointStatus State(string id, IReadOnlyList<PointState> all) => all.First(p => p.Point.Id == id).Status;
 
     [Fact]

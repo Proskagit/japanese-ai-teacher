@@ -18,7 +18,9 @@ public record AudioClip(byte[] Pcm, int SampleRate)
 public record Transcript(string Raw, string Kana);
 public record Voice(int Id, string Title, string Credit, Gender? Gender = null);
 
-public interface ISpeechToText { Task<string> TranscribeAsync(AudioClip audio, CancellationToken ct); }
+/// <summary>Язык выбирает ученик кнопкой: автоматическое распознавание вперемешку ухудшало японский.</summary>
+public enum SpeechLanguage { Japanese, Russian }
+public interface ISpeechToText { Task<string> TranscribeAsync(AudioClip audio, SpeechLanguage language, CancellationToken ct); }
 public interface ITextToSpeech
 {
     Task<IReadOnlyList<Voice>> GetVoicesAsync(CancellationToken ct);
@@ -39,12 +41,15 @@ public class SpeechException(string message, Exception? inner = null) : Exceptio
 
 public class VoiceInput(ISpeechToText stt, IKanaReader kana)
 {
-    public async Task<Transcript> RecognizeAsync(AudioClip clip, CancellationToken ct)
+    public Task<Transcript> RecognizeAsync(AudioClip clip, CancellationToken ct) => RecognizeAsync(clip, SpeechLanguage.Japanese, ct);
+
+    public async Task<Transcript> RecognizeAsync(AudioClip clip, SpeechLanguage language, CancellationToken ct)
     {
-        if (clip.Duration < TimeSpan.FromSeconds(0.6)) throw new SpeechException("Запись слишком короткая. Нажмите, скажите фразу и нажмите ещё раз.");
+        if (clip.Duration < TimeSpan.FromSeconds(0.6)) throw new SpeechException("Запись слишком короткая. Зажмите кнопку, скажите фразу и отпустите.");
         if (clip.Peak < 0.02) throw new SpeechException("Почти тишина. Проверьте микрофон в настройках.");
-        var raw = (await stt.TranscribeAsync(clip, ct)).Trim(' ', '・');
+        var raw = (await stt.TranscribeAsync(clip, language, ct)).Trim(' ', '・');
         if (raw.Length == 0) throw new SpeechException("Речь не распознана. Попробуйте ещё раз.");
+        if (language == SpeechLanguage.Russian) return new(raw, raw);
         raw = Punctuation.Add(raw);
         // Русские слова (если ученик не знал японского) остаются как есть, через пробел.
         var parts = Regex.Split(raw, @"([А-Яа-яЁё]+(?:[ \-]+[А-Яа-яЁё]+)*)");

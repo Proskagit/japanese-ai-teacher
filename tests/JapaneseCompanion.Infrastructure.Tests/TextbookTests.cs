@@ -22,8 +22,8 @@ public class TextbookTests : IDisposable
     [Fact]
     public void Lessons_sections_and_items_are_found()
     {
-        var f = Book().Fragments; Assert.Equal(["1文型", "1文型", "1例文", "1会話", "1練習A", "2文型", "2例文", "2復習"], f.Select(x => $"{x.Lesson}{x.Section}"));
-        Assert.Equal("1.ねこですか。\n……はい、ねこです。", f[2].Text); Assert.Equal(3, f[3].Text.Split('\n').Length); Assert.Equal(FragmentStatus.Review, f[4].Status); Assert.Equal("1.とりです。", f[4].Text); Assert.Null(f[0].PrintedPage);
+        var f = Book().Fragments; Assert.Equal(["1文型", "1例文", "1会話", "1練習A", "2文型", "2例文", "2復習"], f.Select(x => $"{x.Lesson}{x.Section}"));
+        Assert.Equal("1.ねこです。\n2.いぬです。", f[0].Text); Assert.Equal("1.ねこですか。\n……はい、ねこです。", f[1].Text); Assert.Equal(3, f[2].Text.Split('\n').Length); Assert.Equal(FragmentStatus.Review, f[3].Status); Assert.Equal("1.とりです。", f[3].Text); Assert.Null(f[0].PrintedPage);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class TextbookTests : IDisposable
         await store.ReplaceAsync(new() { Title = "a", Path = "a", Hash = "1" }, Fill(Book())); var f = Assert.Single(await store.FragmentsAsync(null, "やまへ")); Assert.Equal(2, f.Lesson);
         Assert.Empty(await store.FragmentsAsync(1, "やまへ")); Assert.Empty(await store.FragmentsAsync(null, "ひこうき")); Assert.Empty(await store.FragmentsAsync(null, "。"));
         await store.SaveTextAsync(f, "1.川へ行きます。"); await store.ReplaceAsync(new() { Title = "b", Path = "b", Hash = "2" }, Fill(Book()));
-        Assert.Equal((FragmentStatus.Checked, "1.川へ行きます。"), Assert.Single(await store.FragmentsAsync(null, "かわへ")) is var g ? (g.Status, g.Text) : default); Assert.Equal(8, (await store.FragmentsAsync(null, null)).Count);
+        Assert.Equal((FragmentStatus.Checked, "1.川へ行きます。"), Assert.Single(await store.FragmentsAsync(null, "かわへ")) is var g ? (g.Status, g.Text) : default); Assert.Equal(7, (await store.FragmentsAsync(null, null)).Count);
     }
     ParsedBook Fill(ParsedBook b) { foreach (var f in b.Fragments) f.Key = TextbookImporter.SearchKey(f.Text, kana); return b; }
 
@@ -74,6 +74,36 @@ public class TextbookTests : IDisposable
         Assert.Equal([TextbookParser.Listening, TextbookParser.Listening, "問題", "問題"], f.Select(x => x.Section));
         Assert.Equal(["1.1)", "()2,1)()2)()3)()"], f.Take(2).Select(x => x.Text));
         Assert.Equal((3, "3.れい:あした(どこへ)いきますか。\n1)きのう(なにを)しましたか。\n2)けさ(なにを)たべましたか。"), (f[2].PdfPage, f[2].Text)); Assert.Equal(4, f[3].PdfPage);
+    }
+
+    [Fact]
+    public void Pictures_above_first_item_and_review_pictures_belong_to_the_item()
+    {
+        var f = Exercises(new OcrPage(3, [L("練習B", 0.1, 0.05, 0.07), L("れい たなか", 0.11, 0.1, 0.6, 0.5), L("1.れい:→たなかさんです。", 0.11, 0.28), L("2.れい:やまだ→", 0.11, 0.5)]),
+            new OcrPage(4, [L("復習A", 0.1, 0.06, 0.08), L("1.れい:わたし(は)たなかです。", 0.11, 0.12), L("B:あちらです。", 0.2, 0.16, 0.14)]));
+        Assert.Equal(["1.れい:→たなかさんです。\nれい たなか", "2.れい:やまだ→", "1.れい:わたし(は)たなかです。\nB:あちらです。"], f.Select(x => x.Text));
+        Assert.Equal(0.05 + 0.014 + 0.01, f[0].Y, 3); Assert.Equal("復習", f[2].Section); Assert.True(f[2].X + f[2].W >= 0.9); Assert.True(f[2].Y + f[2].H >= 0.94);
+    }
+
+    [Theory]
+    [InlineData("4)2.1)①", true)]
+    [InlineData("(1)2.1)2)()", true)]
+    [InlineData("5)8.010()", false)]
+    [InlineData("2.180円の切手を", true)]
+    [InlineData("4)→", false)]
+    public void Speaker_icon_before_number_is_not_a_sub_item(string line, bool item)
+    {
+        var f = Exercises(new OcrPage(3, [L("問題", 0.1, 0.05, 0.05), L("1.れい:あした(どこへ)いきますか。", 0.1, 0.1), L(line, 0.1, 0.3)]));
+        Assert.Equal(item ? 2 : 1, f.Count);
+    }
+
+    [Fact]
+    public void Patterns_are_one_fragment_but_practice_asks_one_sentence()
+    {
+        var f = TextbookParser.Parse([Page(1, "文型", "1.ねこです。", "2.いぬです。", "例文", "1.ねこですか。", "……はい、ねこです。", "2.いぬですか。"), Page(2, "A:はい。")], null).Fragments;
+        Assert.Equal(["1.ねこです。\n2.いぬです。", "1.ねこですか。\n……はい、ねこです。\n2.いぬですか。"], f.Take(2).Select(x => x.Text));
+        string[] sentences = ["1.ねこです。", "2.いぬです。", "1.ねこですか。\n……はい、ねこです。", "2.いぬですか。"];
+        Assert.Equal(sentences.Order(StringComparer.Ordinal), Enumerable.Range(1, 4).Select(i => LessonPractice.Pick(f, 1, i)!.Text).Order(StringComparer.Ordinal));
     }
 
     /// <summary>Строки распознавания уроков 5 и 6 настоящей книги лежат только в .local: текст учебника в репозиторий не кладём.</summary>

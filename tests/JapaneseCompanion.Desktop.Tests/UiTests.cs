@@ -48,7 +48,7 @@ class FakeSound : ITextToSpeech, IAudioPlayer, IAudioRecorder, ISpeechToText, IE
     public IReadOnlyList<string> Microphones => ["Krisp Microphone", "Микрофон (fifine Microphone)"];
     public void Start(string? microphone) { }
     public Task<AudioClip> StopAsync() => Task.FromResult(Clip);
-    public Task<string> TranscribeAsync(AudioClip audio, CancellationToken ct) => Task.FromResult("一人です");
+    public Task<string> TranscribeAsync(AudioClip audio, SpeechLanguage language, CancellationToken ct) => Task.FromResult(language == SpeechLanguage.Russian ? "аптека" : "一人です");
     public Func<Action<string, EngineState>, Task>? Before;
     public Task StartAsync(Action<string, EngineState> report, CancellationToken ct) { if (Before is { } b) { Before = null; return b(report); } report("Озвучка", EngineState.Ready); return Task.CompletedTask; }
 }
@@ -135,11 +135,24 @@ public class UiTests : IDisposable
     public async Task Voice_goes_to_input_for_confirmation()
     {
         var (w, vm) = Open(); await Cafe(vm); Assert.Contains("fifine", vm.Settings.Microphone);
-        w.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.Control); await Until(() => vm.IsRecording); Assert.False(vm.CanSend); Assert.True(w.FindControl<Button>("MicButton")!.IsEffectivelyEnabled);
-        w.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.Control); await Until(() => vm.Input.Length > 0);
+        // Зажатая кнопка «Говорить»: запись до отпускания.
+        var mic = w.FindControl<Button>("MicButton")!; var at = mic.TranslatePoint(new(mic.Bounds.Width / 2, mic.Bounds.Height / 2), w)!.Value;
+        w.MouseDown(at, MouseButton.Left); await Until(() => vm.IsRecording); Assert.False(vm.CanSend); Assert.True(mic.IsEffectivelyEnabled);
+        await Task.Delay(MainViewModel.HoldThreshold + TimeSpan.FromMilliseconds(50)); w.MouseUp(at, MouseButton.Left); await Until(() => vm.Input.Length > 0);
         Assert.Equal("ひとりです。", vm.Input); Assert.Single(vm.Turns);
-        await Say(vm); Assert.Equal("ひとりです。ひとりです。", vm.Input); Shot(w, "voice");
+        // Зажатое колёсико в любом месте окна.
+        w.MouseDown(new(20, 20), MouseButton.Middle); await Until(() => vm.IsRecording);
+        await Task.Delay(MainViewModel.HoldThreshold + TimeSpan.FromMilliseconds(50)); w.MouseUp(new(20, 20), MouseButton.Middle); await Until(() => !vm.IsRecording && !vm.IsRecognizing);
+        Assert.Equal("ひとりです。ひとりです。", vm.Input);
+        // Короткий щелчок оставляет запись включённой до следующего.
+        w.MouseDown(at, MouseButton.Left); w.MouseUp(at, MouseButton.Left); await Until(() => vm.IsRecording); await Task.Delay(MainViewModel.HoldThreshold); Assert.True(vm.IsRecording);
+        w.MouseDown(at, MouseButton.Left); w.MouseUp(at, MouseButton.Left); await Until(() => !vm.IsRecording && !vm.IsRecognizing); Shot(w, "voice");
         vm.Input = ""; Type(w, "hon"); await Say(vm); Assert.Equal("ほんひとりです。", vm.Input);
+        // «По-русски» дописывает русское слово через пробел и распознаёт русской моделью.
+        var ru = w.FindControl<Button>("RuMicButton")!; var rat = ru.TranslatePoint(new(ru.Bounds.Width / 2, ru.Bounds.Height / 2), w)!.Value;
+        w.MouseDown(rat, MouseButton.Left); await Until(() => vm.IsRecordingRussian); Assert.False(vm.IsRecordingJapanese); Assert.Equal("Отпустите — готово", vm.RuMicText);
+        await Task.Delay(MainViewModel.HoldThreshold + TimeSpan.FromMilliseconds(50)); w.MouseUp(rat, MouseButton.Left); await Until(() => !vm.IsRecording && !vm.IsRecognizing);
+        Assert.Equal("ほんひとりです。 аптека", vm.Input);
     }
     static async Task Say(MainViewModel vm) { vm.ToggleRecordingCommand.Execute(null); await Until(() => vm.IsRecording); vm.ToggleRecordingCommand.Execute(null); await Until(() => !vm.IsRecording && !vm.IsRecognizing); }
 

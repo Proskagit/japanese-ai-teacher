@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using JapaneseCompanion.Core.Japanese;
+using JapaneseCompanion.Core.Speech;
 using JapaneseCompanion.Desktop.ViewModels;
 using JapaneseCompanion.Infrastructure.Persistence;
 
@@ -27,6 +28,15 @@ public partial class MainWindow : Window
         // До TextBox: сам он Enter не отдаёт.
         InputBox.AddHandler(KeyDownEvent, (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Model?.SendCommand.Execute(null); } }, RoutingStrategies.Tunnel);
         BuildKeyboard();
+        // Запись, пока зажата кнопка «Говорить» или колёсико мыши в любом месте окна. Обработчики туннельные: Button сам съедает нажатие.
+        foreach (var (button, language) in new[] { (MicButton, SpeechLanguage.Japanese), (RuMicButton, SpeechLanguage.Russian) })
+        {
+            button.AddHandler(PointerPressedEvent, (_, e) => { if (e.GetCurrentPoint(button).Properties.IsLeftButtonPressed && button.IsEffectivelyEnabled) { e.Handled = true; e.Pointer.Capture(button); Model?.PressMic(language); } }, RoutingStrategies.Tunnel);
+            button.AddHandler(PointerReleasedEvent, (_, e) => { if (e.InitialPressMouseButton == MouseButton.Left) { e.Handled = true; e.Pointer.Capture(null); Model?.ReleaseMic(); } }, RoutingStrategies.Tunnel);
+            button.Click += (_, _) => Model?.ToggleRecordingCommand.Execute(language); // клавиатура: пробел или Enter на кнопке
+        }
+        AddHandler(PointerPressedEvent, (_, e) => { if (e.GetCurrentPoint(this).Properties.IsMiddleButtonPressed) { e.Handled = true; Model?.PressMic(SpeechLanguage.Japanese); } }, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, (_, e) => { if (e.InitialPressMouseButton == MouseButton.Middle) { e.Handled = true; Model?.ReleaseMic(); } }, RoutingStrategies.Tunnel);
         ImportButton.Click += async (_, _) =>
         {
             var files = await StorageProvider.OpenFilePickerAsync(new() { Title = "Выберите PDF учебника", FileTypeFilter = [FilePickerFileTypes.Pdf] });
