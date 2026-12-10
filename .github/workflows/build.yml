@@ -59,6 +59,7 @@ jobs:
       - run: JC_MAC_ENGINES=1 dotnet test tests/JapaneseCompanion.Desktop.Tests --filter "FullyQualifiedName~MacTests" --logger "console;verbosity=detailed"
       - name: Запуск программы и закрытие движков после сбоя
         run: |
+          export JC_MODEL=gemma3:270m
           open "$HOME/Applications/Japanese AI Teacher.app"; sleep 60
           pgrep -lf "Japanese AI Teacher.app|engines/voicevox/run|engines/ollama/ollama" | cut -c1-160
           pgrep -f "MacOS/JapaneseAITeacher" >/dev/null && pgrep -f engines/voicevox/run >/dev/null
